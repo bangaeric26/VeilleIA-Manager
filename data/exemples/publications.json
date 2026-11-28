@@ -1,0 +1,26 @@
+[
+  {
+    "id": "exemple-001",
+    "titre": "[EXEMPLE FICTIF] Un agent IA automatise le tri des candidatures",
+    "url": "https://exemple.org/agent-rh",
+    "source": "Exemple fictif",
+    "date": "2026-11-20",
+    "texte": "Une entreprise déploie un agent IA autonome pour le recrutement : il présélectionne les candidats et planifie les entretiens avec les RH."
+  },
+  {
+    "id": "exemple-002",
+    "titre": "[EXEMPLE FICTIF] Agents IA et campagnes marketing personnalisées",
+    "url": "https://exemple.org/agent-marketing",
+    "source": "Exemple fictif",
+    "date": "2026-11-18",
+    "texte": "Un AI agent génère et ajuste des campagnes marketing selon le comportement de chaque client."
+  },
+  {
+    "id": "exemple-003",
+    "titre": "[EXEMPLE FICTIF] Nouvelle version d'un tableur",
+    "url": "https://exemple.org/hors-sujet",
+    "source": "Exemple fictif",
+    "date": "2026-11-15",
+    "texte": "Un éditeur publie une mise à jour de son tableur avec de nouvelles couleurs. Hors périmètre : doit être rejeté."
+  }
+]
