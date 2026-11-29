@@ -1,3 +1,4 @@
+
 """Étudiant 3 – Stockage des fiches (SQLite, inclus dans Python).
 
 À faire : filtres (domaine, date, source), export CSV, gestion des doublons.
@@ -21,6 +22,8 @@ def _connexion(chemin: Path = BASE) -> sqlite3.Connection:
 
 def sauvegarder(fiches: list[Fiche], chemin: Path = BASE) -> None:
     with _connexion(chemin) as con:
+        # Une fiche par article : on remplace l'ancienne version au lieu de créer un doublon
+        con.executemany("DELETE FROM fiches WHERE source = ?", [(f.source,) for f in fiches])
         con.executemany(
             f"INSERT INTO fiches ({', '.join(CHAMPS)}) VALUES ({', '.join('?' * len(CHAMPS))})",
             [tuple(f.en_dict().values()) for f in fiches],
