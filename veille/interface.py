@@ -78,6 +78,8 @@ with st.sidebar:
     if st.button("🔄 Relancer la veille", use_container_width=True):
         executer()
         st.rerun()
+    if st.button("Messi"):
+        st.success("Le bouton Messi fonctionne !")
 
 selection = [
     f for f in fiches
