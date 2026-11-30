@@ -13,15 +13,6 @@ from urllib.request import Request, urlopen
 from veille.models import Publication
 
 SOURCES_RSS = [
-    "https://www.briefia.fr/rss/dossier/agents-ia.xml",
-    "https://www.briefia.fr/rss/secteur/rh.xml",
-    "https://www.briefia.fr/rss/secteur/finance.xml",
-    "https://www.briefia.fr/rss/secteur/industrie.xml",
-    "https://www.lemondeinformatique.fr/flux/donnees-ia.xml",
-    "https://www.actuia.com/feed/",
-    "https://aiagentsdirectory.com/rss/news.xml",
-
-    # Nouveaux flux candidats à vérifier
     "https://openai.com/news/rss.xml",
     "https://blog.google/technology/ai/rss/",
     "https://techcrunch.com/category/artificial-intelligence/feed/",
