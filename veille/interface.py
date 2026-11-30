@@ -236,7 +236,15 @@ with action:
 
 with mode:
     if SOURCES_RSS:
-        st.caption(traduire("Collecte en ligne · Sources configurées", "Online collection · Configured sources"))
+        nombre_flux = len(SOURCES_RSS)
+        with st.expander(traduire(
+            f"Sources configurées ({nombre_flux})",
+            f"Configured feeds ({nombre_flux})",
+            f"المصادر المهيأة ({nombre_flux})",
+        )):
+            for url_flux in SOURCES_RSS:
+                adresse = urlparse(url_flux)
+                st.link_button(f"{adresse.netloc}{adresse.path}", url_flux)
     else:
         st.caption(traduire("Aucun flux configuré", "No feeds configured"))
     if "bilan_veille" in st.session_state:
@@ -253,7 +261,10 @@ with mode:
         )
 
 compte = pd.Series([fiche.application for fiche in fiches], dtype=str).value_counts()
-sites = sorted({domaine_source(fiche.source) for fiche in fiches})
+sites = sorted(
+    {domaine_source(fiche.source) for fiche in fiches}
+    | {domaine_source(url_flux) for url_flux in SOURCES_RSS}
+)
 derniere_date = max((fiche.date for fiche in fiches if fiche.date != NON_RENSEIGNE), default="—")
 total, domaines, recent = st.columns(3)
 total.metric(traduire("Fiches analysées", "Records analysed"), len(fiches))
