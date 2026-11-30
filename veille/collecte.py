@@ -20,6 +20,18 @@ SOURCES_RSS = [
     "https://www.lemondeinformatique.fr/flux/donnees-ia.xml",
     "https://www.actuia.com/feed/",
     "https://aiagentsdirectory.com/rss/news.xml",
+
+    # Nouveaux flux candidats à vérifier
+    "https://openai.com/news/rss.xml",
+    "https://blog.google/technology/ai/rss/",
+    "https://techcrunch.com/category/artificial-intelligence/feed/",
+    "https://venturebeat.com/feed/",
+    "https://the-decoder.com/feed/",
+    "https://www.technologyreview.com/topic/artificial-intelligence/feed",
+    "https://spectrum.ieee.org/feeds/topic/artificial-intelligence.rss",
+    "https://aws.amazon.com/blogs/machine-learning/feed/",
+    "https://huggingface.co/blog/feed.xml",
+    "https://rss.arxiv.org/rss/cs.AI",
 ]
 
 
