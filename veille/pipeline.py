@@ -2,7 +2,7 @@
 from veille import analyse, collecte, stockage
 
 
-def executer(hors_ligne: bool = True) -> dict:
+def executer(hors_ligne: bool = False) -> dict:
     publications = collecte.collecter(hors_ligne=hors_ligne)
     fiches = analyse.analyser(publications)
     stockage.sauvegarder(fiches)

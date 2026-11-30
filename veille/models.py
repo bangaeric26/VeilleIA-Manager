@@ -27,8 +27,8 @@ class Fiche:
     agent: str = NON_RENSEIGNE
     entreprise: str = NON_RENSEIGNE
     technologie: str = NON_RENSEIGNE
-    application: str = NON_RENSEIGNE
-    fonction: str = NON_RENSEIGNE      # un des DOMAINES
+    application: str = NON_RENSEIGNE   # un des DOMAINES
+    fonction: str = NON_RENSEIGNE      # tâche accomplie par l’agent
     autonomie: str = NON_RENSEIGNE
     date: str = NON_RENSEIGNE
     source: str = NON_RENSEIGNE        # URL de la publication d'origine
