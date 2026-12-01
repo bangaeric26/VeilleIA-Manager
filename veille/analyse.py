@@ -1,74 +1,112 @@
-"""Étudiant 2 – Filtrage, analyse IA, classification et extraction.
-
-Version de départ par mots-clés. À faire :
-- affiner les critères de pertinence ;
-- comparer avec un modèle d'IA ;
-- extraire les vrais champs (agent, entreprise, technologie...).
-Règle : ne jamais inventer une information absente → laisser "Non renseigné".
-"""
-from veille.models import Fiche, Publication, NON_RENSEIGNE
+"""Filtrage et extraction des informations explicites dans les articles."""
 import re
-from urllib.parse import urlparse
+
+from veille.models import Fiche, Publication, NON_RENSEIGNE
 
 MOTS_AGENT_IA = ["agent ia", "agent d'ia", "ai agent", "agents ia", "agentic", "agent autonome"]
+MOTS_NOUVEAUTE = r"\b(?:nouve(?:au|lle|aux|lles)|déploi\w*|lanc\w*|annonce\w*|introdu\w*|présent\w*|new|launch\w*|releas\w*|unveil\w*|deploy\w*|introduc\w*|announc\w*)\b"
 
 MOTS_DOMAINES = {
-    "Marketing": ["marketing", "client", "campagne", "publicité", "vente",
-                  "customer", "campaign", "advertising", "sales", "brand", "e-commerce"],
-    "RH": ["recrutement", "rh", "ressources humaines", "candidat", "salarié",
-           "hiring", "recruit", "hr ", "human resources", "employee", "talent", "workforce"],
-    "Finance et comptabilité": ["finance", "comptab", "facture", "audit", "trésorerie",
-                                "accounting", "invoice", "banking", "financial", "fraud", "cfo"],
-    "Stratégie": ["stratégie", "décision", "direction", "concurren",
-                  "strategy", "strategic", "decision", "leadership", "executive", "ceo"],
-    "Opérations": ["logistique", "supply chain", "production", "opération", "stock",
-                   "logistics", "operations", "manufacturing", "inventory", "procurement", "workflow"],
+    "Marketing": ["marketing", "client", "campagne", "publicité", "vente"],
+    "RH": ["recrutement", "rh", "ressources humaines", "candidat", "salarié", "recruit", "hiring", "human resources"],
+    "Finance et comptabilité": ["finance", "comptab", "facture", "audit", "trésorerie", "accounting", "invoice"],
+    "Stratégie": ["stratégie", "décision", "direction", "concurren", "strategy", "decision-making"],
+    "Opérations": ["logistique", "supply chain", "production", "opération", "stock", "logistics", "operations"],
 }
-def compter(texte: str, mot: str) -> int:
-    """Compte un mot ENTIER (ne trouve pas 'rh' dans 'throughput')."""
-    return len(re.findall(rf"(?<!\w){re.escape(mot)}(?!\w)", texte, re.IGNORECASE))
-ENTREPRISES = ["OpenAI", "Salesforce", "SAP", "Microsoft", "Google", "Anthropic", "Amazon",
-               "IBM", "Oracle", "Workday", "ServiceNow", "Nvidia", "Adobe", "HubSpot"]
-
-EDITEURS = {"openai.com": "OpenAI", "salesforce.com": "Salesforce", "sap.com": "SAP",
-            "microsoft.com": "Microsoft", "blog.google": "Google", "deepmind.google": "Google"}
-
-
-def trouver_entreprise(pub: Publication) -> str:
-    """1) entreprises citées dans l'article ; 2) sinon, l'éditeur du site."""
-    texte = f"{pub.titre} {pub.texte}"
-    citees = [e for e in ENTREPRISES if compter(texte, e) > 0]
-    if citees:
-        return ", ".join(citees[:3])
-    site = urlparse(pub.url).netloc
-    for domaine, nom in EDITEURS.items():
-        if site.endswith(domaine):
-            return nom
-    return NON_RENSEIGNE
 
 
 def est_pertinent(pub: Publication) -> bool:
-    """Vrai si la publication parle d'agents IA."""
-    texte = f"{pub.titre} {pub.texte}".lower()
-    return any(mot in texte for mot in MOTS_AGENT_IA)
+    """Retient une annonce ou un déploiement concernant un agent de management."""
+    texte = f"{pub.titre} {pub.texte}"
+    technologies = technologie(texte)
+    return (
+        bool(re.search(MOTS_NOUVEAUTE, texte, re.IGNORECASE))
+        and any(marqueur in technologies for marqueur in ("Agent IA", "Multi-agent"))
+        and classer_domaine(pub) != NON_RENSEIGNE
+    )
 
 
 def classer_domaine(pub: Publication) -> str:
     """Renvoie le domaine managérial le plus cité, ou 'Non renseigné'."""
     texte = f"{pub.titre} {pub.texte}".lower()
-    scores = {d: sum(compter(texte, m) for m in mots) for d, mots in MOTS_DOMAINES.items()}
+    scores = {
+        domaine: sum(len(re.findall(r"\b" + re.escape(mot) + (r"\b" if mot == "rh" else ""), texte))
+                     for mot in mots)
+        for domaine, mots in MOTS_DOMAINES.items()
+    }
     meilleur = max(scores, key=scores.get)
     return meilleur if scores[meilleur] > 0 else NON_RENSEIGNE
 
 
+def technologie(texte: str) -> str:
+    marqueurs = {
+        "Multi-agent": r"\bmulti[ -]?agents?\b",
+        "MCP": r"\b(?:MCP|Model Context Protocol)\b",
+        "Agent IA": r"\b(?:" + "|".join(map(re.escape, MOTS_AGENT_IA)) + r"|ai agents?)\b",
+    }
+    valeurs = [nom for nom, motif in marqueurs.items() if re.search(motif, texte, re.IGNORECASE)]
+    return " / ".join(valeurs) or NON_RENSEIGNE
+
+
+def extraire_champ(texte: str, motif: str) -> str:
+    resultat = re.search(motif, texte, re.IGNORECASE | re.MULTILINE)
+    return resultat[1].strip(" .") if resultat else NON_RENSEIGNE
+
+
 def extraire_fiche(pub: Publication) -> Fiche:
-    """Transforme une publication en fiche. Les autres champs restent à extraire."""
+    """Remplit la fiche à partir d’indices textuels explicites."""
+    texte = f"{pub.titre}\n{pub.texte}"
+    agent = extraire_champ(
+        texte, r"^(?:agent)\s*:\s*([^\n]+)"
+    )
+    if agent == NON_RENSEIGNE:
+        agent = extraire_champ(
+            texte, r"(?:agent IA|AI agent)\s+(?:nommé|baptisé|called|named)\s+[«“\"']?([^»”\"'\n,.:;]+)"
+        )
+    fonction = extraire_champ(
+        texte, r"^(?:fonction|function)\s*:\s*([^\n]+)"
+    )
+    if fonction == NON_RENSEIGNE:
+        fonction = extraire_champ(
+            texte, r"(?:il |it )?\b((?:automatise|automates|présélectionne|screens|génère|generates|planifie|schedules)\b[^.\n:;!?]*)"
+        )
+    autonomie = extraire_champ(
+        texte, r"^niveau d['’]autonomie\s*:\s*([^\n]+)"
+    )
+    if autonomie == NON_RENSEIGNE:
+        autonomie = extraire_champ(
+            texte, r"\b(avec validation humaine|requires human approval|agent IA autonome|autonomous AI agent)\b"
+        )
+    entreprise = extraire_champ(texte, r"^(?:entreprise|company)\s*:\s*([^\n]+)")
+    if entreprise == NON_RENSEIGNE:
+        entreprise = extraire_champ(
+            texte,
+            r"(?:^|[.!?] )((?-i:[A-Z][\w&.-]*(?: [A-Z][\w&.-]*){0,3})) "
+            r"(?:lance|déploie|launches|deploys|unveils) (?:son|un|its|an) ",
+        )
+        if entreprise.lower() in {"une entreprise", "une", "un", "a", "an"}:
+            entreprise = NON_RENSEIGNE
+    impact = extraire_champ(
+        texte, r"^(?:impact(?: managérial)? potentiel|potential impact)\s*:\s*([^\n]+)"
+    )
+    if impact == NON_RENSEIGNE:
+        impact = extraire_champ(
+            texte, r"\b((?:pourrait|vise à|could|aims to) (?:réduire|améliorer|accélérer|reduce|improve|accelerate) [^.\n!?]+)"
+        )
+    resume = extraire_champ(texte, r"^(?:résumé|summary)\s*:\s*([^\n]+)")
+    if resume == NON_RENSEIGNE:
+        resume = " ".join(pub.texte.split())[:350] or pub.titre or NON_RENSEIGNE
     return Fiche(
-        entreprise=trouver_entreprise(pub),
-        fonction=classer_domaine(pub),
+        agent=agent,
+        entreprise=entreprise,
+        technologie=technologie(texte),
+        application=classer_domaine(pub),
+        fonction=fonction,
+        autonomie=autonomie,
         date=pub.date or NON_RENSEIGNE,
         source=pub.url,
-        resume=pub.texte[:300],
+        resume=resume,
+        impact_potentiel=impact,
     )
 
 

@@ -9,6 +9,7 @@ import streamlit as st
 
 sys.path.insert(0, str(Path(__file__).parent.parent))
 
+from veille.collecte import SOURCES_RSS
 from veille.models import DOMAINES, NON_RENSEIGNE
 from veille.pipeline import executer
 from veille.stockage import lire_fiches
@@ -43,7 +44,7 @@ TRADUCTIONS_ARABES = {
     "Collecting and analysing publications…": "جارٍ جمع المنشورات وتحليلها…",
     "Demo mode · Analysis of the local sample dataset": "الوضع التجريبي · تحليل عينة البيانات المحلية",
     "Analysis complete": "اكتمل التحليل",
-    "Records analysed": "البطاقات المحللة",
+    "Archived records": "البطاقات المؤرشفة",
     "Domains covered": "المجالات المشمولة",
     "Latest publication": "أحدث منشور",
     "Domain overview": "نظرة عامة على المجالات",
@@ -173,17 +174,14 @@ def afficher_fiche(fiche):
         titre = fiche.resume
     url = urlparse(fiche.source)
     origine = domaine_source(fiche.source)
-    demonstration = origine == "exemple.org"
-    if demonstration:
-        origine = traduire("Publication de démonstration", "Sample publication")
-    elif url.scheme in {"http", "https"} and url.netloc:
+    if url.scheme in {"http", "https"} and url.netloc:
         origine = f'<a href="{escape(fiche.source)}" target="_blank" rel="noopener noreferrer">{escape(origine)} ↗</a>'
     else:
         origine = escape(champ_texte(origine))
 
     st.markdown(f"""
 <article class="resultat">
-  <p class="meta">{escape(nom_domaine(fiche.fonction))} · {escape(champ_texte(fiche.date))}</p>
+  <p class="meta">{escape(nom_domaine(fiche.application))} · {escape(champ_texte(fiche.date))}</p>
   <h3>{escape(champ_texte(titre))}</h3>
   {f'<p>{escape(champ_texte(fiche.resume))}</p>' if fiche.resume != titre else ''}
   <p class="demo">{origine}</p>
@@ -193,18 +191,17 @@ def afficher_fiche(fiche):
         for libelle, valeur in (
             (traduire("Entreprise", "Company"), fiche.entreprise),
             (traduire("Technologie", "Technology"), fiche.technologie),
-            (traduire("Autonomie", "Autonomy"), fiche.autonomie),
-            (traduire("Application", "Application"), fiche.application),
-            (traduire("Impact potentiel", "Potential impact"), fiche.impact_potentiel),
+            (traduire("Niveau d’autonomie", "Autonomy level", "مستوى الاستقلالية"), fiche.autonomie),
+            (traduire("Agent", "Agent", "الوكيل"), fiche.agent),
+            (traduire("Application managériale", "Management application", "التطبيق الإداري"), nom_domaine(fiche.application)),
+            (traduire("Fonction", "Function", "الوظيفة"), fiche.fonction),
+            (traduire("Impact managérial potentiel", "Potential management impact", "الأثر الإداري المحتمل"), fiche.impact_potentiel),
         ):
             st.write(f"**{libelle}**")
             st.text(champ_texte(valeur))
 
 
 fiches = lire_fiches()
-if not fiches:
-    executer()
-    fiches = lire_fiches()
 
 _, langue = st.columns([5, 1])
 with langue:
@@ -238,26 +235,54 @@ with action:
         st.session_state["bilan_veille"] = bilan
 
 with mode:
-    st.caption(traduire("Mode démonstration · Analyse du jeu de publications local",
-                        "Demo mode · Analysis of the local sample dataset"))
+    if SOURCES_RSS:
+        nombre_flux = len(SOURCES_RSS)
+        with st.expander(traduire(
+            f"Sources configurées ({nombre_flux})",
+            f"Configured feeds ({nombre_flux})",
+            f"المصادر المهيأة ({nombre_flux})",
+        )):
+            for url_flux in SOURCES_RSS:
+                adresse = urlparse(url_flux)
+                st.link_button(f"{adresse.netloc}{adresse.path}", url_flux)
+    else:
+        st.caption(traduire("Aucun flux configuré", "No feeds configured"))
     if "bilan_veille" in st.session_state:
         bilan = st.session_state["bilan_veille"]
         traites = bilan["publications_collectees"]
         retenus = bilan["fiches_retenues"]
         titre_bilan = traduire("Analyse terminée", "Analysis complete")
-        detail_bilan = traduire(f"{traites} publications traitées, {retenus} fiches retenues.",
-                                f"{traites} publications processed, {retenus} records retained.",
-                                f"تمت معالجة {traites} منشورات واختيار {retenus} بطاقات.")
+        detail_bilan = traduire(
+            f"Dernière collecte : {traites} publications traitées, {retenus} fiches retenues.",
+            f"Latest run: {traites} publications processed, {retenus} records retained.",
+            f"في آخر عملية جمع، تمت معالجة {traites} منشورات واختيار {retenus} بطاقات.",
+        )
         st.markdown(
             f'<p class="bilan-veille" role="status"><strong>{titre_bilan}</strong> · {detail_bilan}</p>',
             unsafe_allow_html=True,
         )
 
-compte = pd.Series([fiche.fonction for fiche in fiches], dtype=str).value_counts()
-sites = sorted({domaine_source(fiche.source) for fiche in fiches})
+compte = pd.Series([fiche.application for fiche in fiches], dtype=str).value_counts()
+sites = sorted(
+    {domaine_source(fiche.source) for fiche in fiches}
+    | {domaine_source(url_flux) for url_flux in SOURCES_RSS}
+)
 derniere_date = max((fiche.date for fiche in fiches if fiche.date != NON_RENSEIGNE), default="—")
-total, domaines, recent = st.columns(3)
-total.metric(traduire("Fiches analysées", "Records analysed"), len(fiches))
+collecte_recente, total, domaines, recent = st.columns(4)
+dernier_bilan = st.session_state.get("bilan_veille")
+collecte_recente.metric(
+    traduire("Fiches de la dernière collecte", "Records from latest run", "بطاقات آخر عملية جمع"),
+    dernier_bilan["fiches_retenues"] if dernier_bilan is not None else "—",
+)
+total.metric(
+    traduire("Fiches archivées", "Archived records"),
+    len(fiches),
+    help=traduire(
+        "Total des fiches enregistrées au fil des collectes, y compris celles provenant de sources retirées.",
+        "Total records saved across runs, including records from removed feeds.",
+        "إجمالي البطاقات المحفوظة عبر عمليات الجمع، بما فيها البطاقات من المصادر المحذوفة.",
+    ),
+)
 domaines.metric(traduire("Domaines représentés", "Domains covered"), len(set(compte.index) - {NON_RENSEIGNE}))
 recent.metric(traduire("Dernière publication", "Latest publication"), derniere_date)
 
@@ -324,7 +349,7 @@ with flux:
 
     selection = [
         fiche for fiche in fiches
-        if (domaine_choisi is None or fiche.fonction == domaine_choisi)
+        if (domaine_choisi is None or fiche.application == domaine_choisi)
         and (site_choisi is None or domaine_source(fiche.source) == site_choisi)
         and recherche in " ".join(fiche.en_dict().values()).casefold()
     ]

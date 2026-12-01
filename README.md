@@ -12,10 +12,23 @@ pip install -r requirements.txt
 
 | Commande | Effet |
 |---|---|
-| `python main.py` | Pipeline complet avec le jeu d'essai local |
-| `python main.py --en-ligne` | Pipeline avec les vraies sources RSS |
-| `streamlit run veille/interface.py` | Interface de consultation |
+| `python main.py` | Collecte en ligne des sources configurées, analyse et stockage |
+| `python main.py --hors-ligne` | Lance le pipeline sans collecte réseau |
+| `streamlit run veille/interface.py` | Tableau de bord et bouton « Lancer l’analyse » |
 | `python -m pytest` | Tests |
+
+## Collecte et fiches
+
+La liste `SOURCES_RSS` dans `veille/collecte.py` configure 25 flux RSS
+sur l’IA, la recherche, le management et les usages en entreprise.
+Le processus VeilleIA doit avoir accès à Internet pour lire ces flux.
+
+Le collecteur lit le corps de l’article lorsqu’il est accessible, avec le contenu
+du flux en secours. L’analyse utilise des règles textuelles en français et en
+anglais pour repérer les annonces ou déploiements d’agents à usage managérial.
+Chaque fiche distingue le domaine d’application (par exemple RH) de la fonction
+(par exemple présélectionner les candidatures). Les informations que les règles
+ne retrouvent pas sont affichées comme « Non renseigné ».
 
 ## Qui fait quoi
 

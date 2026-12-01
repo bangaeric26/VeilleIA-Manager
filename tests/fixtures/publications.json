@@ -9,11 +9,11 @@
   },
   {
     "id": "exemple-002",
-    "titre": "[EXEMPLE FICTIF] Agents IA et campagnes marketing personnalisées",
+    "titre": "[EXEMPLE FICTIF] Lancement d’un agent IA pour les campagnes marketing personnalisées",
     "url": "https://exemple.org/agent-marketing",
     "source": "Exemple fictif",
     "date": "2026-11-18",
-    "texte": "Un AI agent génère et ajuste des campagnes marketing selon le comportement de chaque client."
+    "texte": "L’entreprise fictive Atelier Démo lance un agent IA pour le marketing.\nAgent : Campagne Démo\nEntreprise : Atelier Démo\nFonction : Générer et ajuster des campagnes selon le comportement des clients\nNiveau d’autonomie : avec validation humaine avant publication\nRésumé : L’agent prépare des campagnes marketing personnalisées et les soumet à validation avant diffusion.\nImpact managérial potentiel : Réduire le temps consacré à la préparation des campagnes."
   },
   {
     "id": "exemple-003",
