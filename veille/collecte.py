@@ -7,6 +7,7 @@
 """
 import hashlib
 import json
+import time
 from pathlib import Path
 
 from veille.models import Publication
@@ -15,7 +16,8 @@ FICHIER_EXEMPLES = Path(__file__).parent.parent / "data" / "exemples" / "publica
 
 # Sources à compléter par l'étudiant 1
 SOURCES_RSS = [
-    # "https://exemple.com/flux.rss",
+    "https://openai.com/news/rss.xml",
+    "https://sloanreview.mit.edu/feed/",
 ]
 
 
@@ -31,14 +33,14 @@ def collecter_rss(url: str) -> list[Publication]:
 
     flux = feedparser.parse(url)
     publications = []
-    for entree in flux.entries:
+    for entree in flux.entries[:30]:
         lien = entree.get("link", "")
         publications.append(Publication(
             id=hashlib.md5(lien.encode()).hexdigest()[:12],
             titre=entree.get("title", "").strip(),
             url=lien,
             source=flux.feed.get("title", url),
-            date=entree.get("published"),
+            date=time.strftime("%Y-%m-%d", entree.published_parsed) if entree.get("published_parsed") else None,
             texte=entree.get("summary", ""),
         ))
     return publications
