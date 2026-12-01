@@ -6,6 +6,7 @@
 - nettoyer les champs, gérer les erreurs réseau, détecter les doublons.
 """
 import hashlib
+import time
 from concurrent.futures import ThreadPoolExecutor, wait
 from html.parser import HTMLParser
 from urllib.parse import urlsplit
@@ -14,35 +15,27 @@ from urllib.request import Request, urlopen
 from veille.models import Publication
 
 SOURCES_RSS: list[str] = [
-    # IA et recherche
+    # Niveau A – éditeurs d'agents IA (sources primaires)
     "https://openai.com/news/rss.xml",
     "https://blog.google/technology/ai/rss/",
-    "https://techcrunch.com/category/artificial-intelligence/feed/",
-    "https://venturebeat.com/feed/",
-    "https://the-decoder.com/feed/",
-    "https://www.technologyreview.com/topic/artificial-intelligence/feed",
-    "https://spectrum.ieee.org/feeds/topic/artificial-intelligence.rss",
     "https://aws.amazon.com/blogs/machine-learning/feed/",
-    "https://huggingface.co/blog/feed.xml",
-    "https://rss.arxiv.org/rss/cs.AI",
-    # Management, strategie et RH
-    "https://knowledge.wharton.upenn.edu/feed/",
-    "https://www.strategy-business.com/leadership.xml",
-    "https://www.strategy-business.com/strategy.xml",
-    "https://www.strategy-business.com/transformation.xml",
-    "https://www.mckinsey.com/insights/rss",
-    "https://www.hcamag.com/us/rss",
-    # IA en entreprise
     "https://news.sap.com/feed/",
-    "https://www.cio.com/feed/",
-    # Sources de veille sectorielle
-    "https://www.briefia.fr/rss/dossier/agents-ia.xml",
-    "https://www.briefia.fr/rss/secteur/rh.xml",
-    "https://www.briefia.fr/rss/secteur/finance.xml",
-    "https://www.briefia.fr/rss/secteur/industrie.xml",
-    "https://www.lemondeinformatique.fr/flux/donnees-ia.xml",
-    "https://www.actuia.com/feed/",
-    "https://aiagentsdirectory.com/rss/news.xml",
+    "https://www.salesforce.com/news/feed/",
+    "https://blogs.microsoft.com/feed/",
+    # Niveau B – revues de management et cabinets reconnus
+    "https://sloanreview.mit.edu/feed/",
+    "https://cmr.berkeley.edu/feed.xml",
+    "https://knowledge.wharton.upenn.edu/feed/",
+    "https://www.mckinsey.com/insights/rss",
+    "https://www.strategy-business.com/strategy.xml",
+    "https://www.strategy-business.com/leadership.xml",
+    "https://www.strategy-business.com/transformation.xml",
+    "https://www.technologyreview.com/topic/artificial-intelligence/feed",
+    # Niveau C – spécialistes et startups
+     "https://www.hrdive.com/feeds/news/",           # RH
+    "https://www.cfodive.com/feeds/news/",          # Finance
+    "https://martech.org/feed/",                    # Marketing
+    "https://www.supplychaindive.com/feeds/news/",  # Opérations
 ]
 
 
@@ -95,7 +88,7 @@ def collecter_rss(url: str, lire_articles: bool = True) -> list[Publication]:
 
     flux = feedparser.parse(lire_url(url))
     publications = []
-    for entree in flux.entries:
+    for entree in flux.entries[:30]:  # les 30 plus récents par source
         lien = entree.get("link", "").strip()
         adresse = urlsplit(lien)
         if adresse.scheme not in {"http", "https"} or not adresse.hostname:
@@ -108,7 +101,7 @@ def collecter_rss(url: str, lire_articles: bool = True) -> list[Publication]:
             titre=entree.get("title", "").strip(),
             url=lien,
             source=flux.feed.get("title", url),
-            date=entree.get("published"),
+            date=time.strftime("%Y-%m-%d", entree.published_parsed) if entree.get("published_parsed") else None,
             texte=contenu.texte(),
         )
         if lire_articles:

@@ -110,6 +110,26 @@ def extraire_fiche(pub: Publication) -> Fiche:
     )
 
 
-def analyser(publications: list[Publication]) -> list[Fiche]:
+def analyser(publications: list[Publication], utiliser_ia: bool = False) -> list[Fiche]:
     """Point d'entrée appelé par le pipeline."""
-    return [extraire_fiche(p) for p in publications if est_pertinent(p)]
+    fiches = []
+    for pub in publications:
+        # Sans IA (mode exemple) : on garde les règles
+        if not utiliser_ia:
+            if est_pertinent(pub):
+                fiches.append(extraire_fiche(pub))
+            continue
+
+        # On n'envoie à l'IA que les articles qui parlent d'agents (économise le quota)
+        texte = f"{pub.titre} {pub.texte}"
+        if not re.search(r"\bagent(s|ic)?\b|\bagenti(que|c)\b", texte, re.IGNORECASE):
+            continue
+
+        from veille import ia
+        resultat = ia.analyser_avec_ia(pub)
+        if resultat is None:          # IA indisponible → règles
+            if est_pertinent(pub):
+                fiches.append(extraire_fiche(pub))
+        elif resultat[0]:             # l'IA juge l'article pertinent
+            fiches.append(resultat[1])
+    return fiches
