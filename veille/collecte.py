@@ -36,6 +36,10 @@ SOURCES_RSS: list[str] = [
     "https://www.cfodive.com/feeds/news/",          # Finance
     "https://martech.org/feed/",                    # Marketing
     "https://www.supplychaindive.com/feeds/news/",  # Opérations
+        # RH – sources spécialisées (à tester)
+    "https://joshbersin.com/feed/",        # analyste RH reconnu
+    # RH – recherche ciblée "agent IA + RH" (agrégateur, l'IA filtre ensuite)
+    "https://news.google.com/rss/search?q=%22AI+agent%22+(recruiting+OR+%22human+resources%22+OR+HR)&hl=en-US&gl=US&ceid=US:en",
 ]
 
 

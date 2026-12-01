@@ -150,11 +150,14 @@ def analyser_avec_ia(pub: Publication) -> tuple[bool, Fiche | None] | None:
     domaine = champ("fonction")
     # ⚠️ Même convention que analyse.py de l'équipe (et l'interface) :
     #    application = DOMAINE managérial ; fonction = ce que fait l'agent.
+    domaine = next((d for d in DOMAINES if d.split()[0].lower() in domaine.lower()), None)
+    if domaine is None:                      # aucun domaine du management : hors périmètre
+        return False, None
     return True, Fiche(
         agent=champ("agent"),
         entreprise=champ("entreprise"),
         technologie=champ("technologie"),
-        application=domaine if domaine in DOMAINES else NON_RENSEIGNE,
+        application=domaine,
         fonction=champ("application"),
         autonomie=champ("autonomie"),
         date=pub.date or NON_RENSEIGNE,      # la date et la source viennent de l'article, pas de l'IA

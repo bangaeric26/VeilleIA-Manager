@@ -127,9 +127,8 @@ def analyser(publications: list[Publication], utiliser_ia: bool = False) -> list
 
         from veille import ia
         resultat = ia.analyser_avec_ia(pub)
-        if resultat is None:          # IA indisponible → règles
-            if est_pertinent(pub):
-                fiches.append(extraire_fiche(pub))
-        elif resultat[0]:             # l'IA juge l'article pertinent
+        if resultat is None:          # IA indisponible : on réessaiera au prochain lancement
+            continue
+        if resultat[0]:               # l'IA juge l'article pertinent
             fiches.append(resultat[1])
     return fiches
