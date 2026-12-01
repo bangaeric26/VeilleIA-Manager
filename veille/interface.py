@@ -44,7 +44,7 @@ TRADUCTIONS_ARABES = {
     "Collecting and analysing publications…": "جارٍ جمع المنشورات وتحليلها…",
     "Demo mode · Analysis of the local sample dataset": "الوضع التجريبي · تحليل عينة البيانات المحلية",
     "Analysis complete": "اكتمل التحليل",
-    "Records analysed": "البطاقات المحللة",
+    "Archived records": "البطاقات المؤرشفة",
     "Domains covered": "المجالات المشمولة",
     "Latest publication": "أحدث منشور",
     "Domain overview": "نظرة عامة على المجالات",
@@ -252,9 +252,11 @@ with mode:
         traites = bilan["publications_collectees"]
         retenus = bilan["fiches_retenues"]
         titre_bilan = traduire("Analyse terminée", "Analysis complete")
-        detail_bilan = traduire(f"{traites} publications traitées, {retenus} fiches retenues.",
-                                f"{traites} publications processed, {retenus} records retained.",
-                                f"تمت معالجة {traites} منشورات واختيار {retenus} بطاقات.")
+        detail_bilan = traduire(
+            f"Dernière collecte : {traites} publications traitées, {retenus} fiches retenues.",
+            f"Latest run: {traites} publications processed, {retenus} records retained.",
+            f"في آخر عملية جمع، تمت معالجة {traites} منشورات واختيار {retenus} بطاقات.",
+        )
         st.markdown(
             f'<p class="bilan-veille" role="status"><strong>{titre_bilan}</strong> · {detail_bilan}</p>',
             unsafe_allow_html=True,
@@ -266,8 +268,21 @@ sites = sorted(
     | {domaine_source(url_flux) for url_flux in SOURCES_RSS}
 )
 derniere_date = max((fiche.date for fiche in fiches if fiche.date != NON_RENSEIGNE), default="—")
-total, domaines, recent = st.columns(3)
-total.metric(traduire("Fiches analysées", "Records analysed"), len(fiches))
+collecte_recente, total, domaines, recent = st.columns(4)
+dernier_bilan = st.session_state.get("bilan_veille")
+collecte_recente.metric(
+    traduire("Fiches de la dernière collecte", "Records from latest run", "بطاقات آخر عملية جمع"),
+    dernier_bilan["fiches_retenues"] if dernier_bilan is not None else "—",
+)
+total.metric(
+    traduire("Fiches archivées", "Archived records"),
+    len(fiches),
+    help=traduire(
+        "Total des fiches enregistrées au fil des collectes, y compris celles provenant de sources retirées.",
+        "Total records saved across runs, including records from removed feeds.",
+        "إجمالي البطاقات المحفوظة عبر عمليات الجمع، بما فيها البطاقات من المصادر المحذوفة.",
+    ),
+)
 domaines.metric(traduire("Domaines représentés", "Domains covered"), len(set(compte.index) - {NON_RENSEIGNE}))
 recent.metric(traduire("Dernière publication", "Latest publication"), derniere_date)
 

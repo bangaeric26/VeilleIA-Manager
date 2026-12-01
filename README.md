@@ -19,9 +19,9 @@ pip install -r requirements.txt
 
 ## Collecte et fiches
 
-La liste `SOURCES_RSS` dans `veille/collecte.py` contient sept flux
-de BriefIA (agents IA, RH, finance, industrie), Le Monde Informatique,
-ActuIA et AI Agents Directory.
+La liste `SOURCES_RSS` dans `veille/collecte.py` configure 25 flux RSS
+sur l’IA, la recherche, le management et les usages en entreprise.
+Le processus VeilleIA doit avoir accès à Internet pour lire ces flux.
 
 Le collecteur lit le corps de l’article lorsqu’il est accessible, avec le contenu
 du flux en secours. L’analyse utilise des règles textuelles en français et en
