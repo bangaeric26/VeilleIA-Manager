@@ -31,9 +31,14 @@ def _connexion(chemin: Path = BASE) -> sqlite3.Connection:
     return con
 
 
-def sauvegarder(fiches: list[Fiche], chemin: Path = BASE) -> None:
+def sauvegarder(fiches: list[Fiche], chemin: Path = BASE, *, bilan=None) -> None:
     fiches = list({fiche.source: fiche for fiche in fiches}.values())
     with closing(_connexion(chemin)) as con, con:
+        con.execute("BEGIN IMMEDIATE")
+        if bilan is not None:
+            con.execute("CREATE TABLE IF NOT EXISTS bilan (id INTEGER PRIMARY KEY, traites INTEGER, retenus INTEGER)")
+            con.execute("INSERT OR REPLACE INTO bilan VALUES (1, ?, ?)",
+                        (bilan["publications_collectees"], bilan["fiches_retenues"]))
         # Une fiche par article : on remplace l'ancienne version au lieu de créer un doublon
         con.executemany("DELETE FROM fiches WHERE source = ?", [(f.source,) for f in fiches])
         con.executemany(
@@ -42,7 +47,17 @@ def sauvegarder(fiches: list[Fiche], chemin: Path = BASE) -> None:
         )
 
 
-def lire_fiches(chemin: Path = BASE) -> list[Fiche]:
+def lire_tableau(chemin: Path = BASE):
     with closing(_connexion(chemin)) as con:
+        con.execute("BEGIN")
+        bilan = None
+        if con.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='bilan'").fetchone():
+            ligne = con.execute("SELECT traites, retenus FROM bilan WHERE id=1").fetchone()
+            if ligne:
+                bilan = dict(publications_collectees=ligne[0], fiches_retenues=ligne[1])
         lignes = con.execute(f"SELECT {', '.join(CHAMPS)} FROM fiches").fetchall()
-    return [Fiche(*ligne) for ligne in lignes]
+    return [Fiche(*ligne) for ligne in lignes], bilan
+
+
+def lire_fiches(chemin: Path = BASE) -> list[Fiche]:
+    return lire_tableau(chemin)[0]

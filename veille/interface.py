@@ -1,4 +1,5 @@
 """Tableau de bord Streamlit de VeilleIA Manager."""
+import os
 import sys
 from html import escape
 from pathlib import Path
@@ -12,7 +13,7 @@ sys.path.insert(0, str(Path(__file__).parent.parent))
 from veille.collecte import SOURCES_RSS
 from veille.models import DOMAINES, NON_RENSEIGNE
 from veille.pipeline import executer
-from veille.stockage import lire_fiches
+from veille.stockage import lire_tableau
 
 ICONES_DOMAINES = {
     "Marketing": "📣",
@@ -143,7 +144,14 @@ def afficher_fiche(fiche):
             st.text(valeur)
 
 
-fiches = lire_fiches()
+partage = os.environ.get("VEILLE_CODE")
+if partage and not st.session_state.get("autorise"):
+    if st.text_input("Code de partage", type="password") != partage:
+        st.stop()
+    st.session_state.autorise = True
+    st.rerun()
+
+fiches, bilan = lire_tableau()
 
 st.markdown("""
 <header class="hero">
@@ -155,13 +163,15 @@ st.markdown("""
 """, unsafe_allow_html=True)
 
 action, mode = st.columns([1, 2])
-with action:
-    if st.button("Lancer l’analyse", icon=":material/radar:",
-                 type="tertiary", key="lancer_analyse"):
-        with st.spinner("Collecte et analyse des publications…"):
-            bilan = executer()
-            fiches = lire_fiches()
-        st.session_state["bilan_veille"] = bilan
+if partage:
+    action.button("Actualiser")
+else:
+    with action:
+        if st.button("Lancer l’analyse", icon=":material/radar:",
+                     type="tertiary", key="lancer_analyse"):
+            with st.spinner("Collecte et analyse des publications…"):
+                executer()
+                fiches, bilan = lire_tableau()
 
 with mode:
     if SOURCES_RSS:
@@ -172,8 +182,7 @@ with mode:
                 st.link_button(f"{adresse.netloc}{adresse.path}", url_flux)
     else:
         st.caption("Aucun flux configuré")
-    if "bilan_veille" in st.session_state:
-        bilan = st.session_state["bilan_veille"]
+    if bilan is not None:
         traites = bilan["publications_collectees"]
         retenus = bilan["fiches_retenues"]
         titre_bilan = "Analyse terminée"
@@ -190,7 +199,7 @@ sites = sorted(
 )
 derniere_date = max((fiche.date for fiche in fiches if fiche.date != NON_RENSEIGNE), default="—")
 collecte_recente, total, domaines, recent = st.columns(4)
-dernier_bilan = st.session_state.get("bilan_veille")
+dernier_bilan = bilan
 collecte_recente.metric(
     "Fiches de la dernière collecte",
     dernier_bilan["fiches_retenues"] if dernier_bilan is not None else "—",
