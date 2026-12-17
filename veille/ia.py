@@ -86,7 +86,7 @@ def _obtenir_client():
         if not cle:
             return None
         from google import genai
-        _client = genai.Client(api_key=cle)
+        _client = genai.Client(api_key=cle, http_options={"timeout": 60_000})
     return _client
 
 

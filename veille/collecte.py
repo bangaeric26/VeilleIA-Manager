@@ -143,7 +143,7 @@ def collecter(hors_ligne: bool = False) -> list[Publication]:
                 print(f"[collecte] Erreur sur {url} : {erreur}")
 
         articles = {pool.submit(texte_publication, publication): publication for publication in publications.values()}
-        termines, _ = wait(articles, timeout=20)
+        termines, _ = wait(articles, timeout=60)
         for futur in termines:
             articles[futur].texte = futur.result()
     finally:
