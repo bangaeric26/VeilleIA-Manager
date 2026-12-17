@@ -1,50 +1,122 @@
 # VeilleIA Manager
 
-Projet PRJINFO-01 – EMINES UM6P – Agent IA de veille automatisée sur les agents IA appliqués au management.
+**Projet PRJINFO-01 – EMINES UM6P**
 
-## Installation (une fois)
+VeilleIA Manager est une application de veille automatisée qui collecte et analyse des publications sur les agents d'intelligence artificielle appliqués au management.
 
+## 1. Objectifs du projet
+
+- Automatiser la collecte d'informations sur les agents IA.
+- Identifier leurs applications dans les entreprises.
+- Analyser et classifier les publications.
+- Créer des fiches structurées.
+- Faciliter la consultation et l'exportation des résultats.
+
+## 2. Technologies utilisées
+
+| Technologie | Rôle |
+|---|---|
+| Python | Développement |
+| Streamlit | Interface web |
+| Google Gemini | Analyse par IA |
+| SQLite | Stockage des données |
+| Feedparser | Lecture des flux RSS |
+| Pandas | Manipulation des données |
+| Git et GitHub | Collaboration et gestion du code |
+| Pytest | Tests automatisés |
+
+## 3. Installation
+
+**Prérequis :** Python, Git et une connexion Internet.
+
+**Cloner le projet :**
+
+```bash
+git clone https://github.com/bangaeric26/VeilleIA-Manager.git
+cd VeilleIA-Manager
 ```
+
+**Installer les dépendances :**
+
+```bash
 pip install -r requirements.txt
 ```
 
-## Lancer
+Configurer la clé API Google Gemini dans le fichier `.env`. Ne jamais la publier sur GitHub.
 
-| Commande | Effet |
+## 4. Lancement
+
+| Commande | Fonction |
 |---|---|
-| `python main.py` | Collecte en ligne des sources configurées, analyse et stockage |
-| `python main.py --hors-ligne` | Lance le pipeline sans collecte réseau |
-| `streamlit run veille/interface.py` | Tableau de bord et bouton « Lancer l’analyse » |
-| `python -m pytest` | Tests |
+| `python main.py` | Collecte, analyse et stockage |
+| `python main.py --hors-ligne` | Exécution hors ligne |
+| `streamlit run veille/interface.py` | Lancement du tableau de bord |
+| `python -m pytest` | Exécution des tests |
 
-## Collecte et fiches
+## 5. Collecte et analyse
 
-La liste `SOURCES_RSS` dans `veille/collecte.py` configure 25 flux RSS
-sur l’IA, la recherche, le management et les usages en entreprise.
-Le processus VeilleIA doit avoir accès à Internet pour lire ces flux.
+Le fichier `veille/collecte.py` configure **20 flux RSS** provenant de sources spécialisées dans l'IA, le management, les RH, la finance, le marketing et les opérations.
 
-Le collecteur lit le corps de l’article lorsqu’il est accessible, avec le contenu
-du flux en secours. L’analyse utilise des règles textuelles en français et en
-anglais pour repérer les annonces ou déploiements d’agents à usage managérial.
-Chaque fiche distingue le domaine d’application (par exemple RH) de la fonction
-(par exemple présélectionner les candidatures). Les informations que les règles
-ne retrouvent pas sont affichées comme « Non renseigné ».
+Le collecteur récupère les publications récentes et tente d'extraire le contenu complet des articles.
 
-## Qui fait quoi
+Les publications sont ensuite analysées à l'aide de règles textuelles et de Google Gemini afin d'identifier les agents IA pertinents.
 
-| Fichier | Responsable |
+**Chaque fiche contient dix informations :**
+
+1. Agent
+2. Entreprise
+3. Technologie
+4. Application
+5. Fonction
+6. Autonomie
+7. Date
+8. Source
+9. Résumé
+10. Impact potentiel
+
+Les informations indisponibles sont indiquées par **« Non renseigné »**.
+
+## 6. Stockage et interface
+
+Les fiches sont enregistrées dans une base de données SQLite.
+
+Le tableau de bord Streamlit permet de :
+
+- Consulter et rechercher les fiches.
+- Filtrer les publications.
+- Visualiser des indicateurs.
+- Exporter les résultats en CSV.
+- Lancer une nouvelle analyse.
+
+## 7. Architecture du projet
+
+| Fichier | Rôle |
 |---|---|
-| `veille/collecte.py` | Étudiant 1 – sources et collecte |
-| `veille/analyse.py` | Étudiant 2 – filtrage, classification, fiches |
-| `veille/stockage.py`, `veille/interface.py` | Étudiant 3 – base et interface |
-| `veille/pipeline.py`, `main.py`, `tests/` | Étudiant 4 – intégration et tests |
-| `veille/models.py` | **Commun** – à modifier seulement après accord de l'équipe |
+| `main.py` | Point d'entrée |
+| `veille/collecte.py` | Collecte RSS |
+| `veille/analyse.py` | Filtrage et classification |
+| `veille/ia.py` | Intégration de Gemini |
+| `veille/models.py` | Structures de données |
+| `veille/stockage.py` | Base SQLite |
+| `veille/pipeline.py` | Coordination des étapes |
+| `veille/interface.py` | Tableau de bord |
+| `tests/` | Tests automatisés |
 
-## Règles de travail
+## 8. Répartition du travail
 
-1. **En arrivant** : `git pull`
-2. Chacun travaille sur **sa branche** (ex. `collecte`), jamais directement sur `main`.
-3. Commits petits et fréquents, avec un message clair.
-4. Pour intégrer : **Pull Request** sur GitHub, relue par un autre membre.
-5. Avant une Pull Request : `python main.py` et `python -m pytest` doivent marcher.
-6. Ne jamais inventer une information : utiliser « Non renseigné ».
+| Étudiant | Responsabilités |
+|---|---|
+| Étudiant 1 | Sources et collecte RSS |
+| Étudiant 2 | Analyse et intégration IA |
+| Étudiant 3 | Stockage et interface |
+| Étudiant 4 | Intégration et tests |
+| **Travail commun** | Modèles de données (`models.py`) |
+
+## 9. Collaboration avec Git et GitHub
+
+- Récupérer les modifications avec `git pull`.
+- Travailler chacun sur sa propre branche.
+- Effectuer des commits réguliers.
+- Utiliser des Pull Requests pour intégrer le code.
+- Tester le programme avant chaque intégration.
+- Ne jamais publier de clés API sur GitHub.
