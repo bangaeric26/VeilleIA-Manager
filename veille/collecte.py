@@ -6,9 +6,11 @@
 - nettoyer les champs, gérer les erreurs réseau, détecter les doublons.
 """
 import hashlib
+import os
 import time
 from concurrent.futures import ThreadPoolExecutor, wait
 from html.parser import HTMLParser
+from pathlib import Path
 from urllib.parse import urlsplit
 from urllib.request import Request, urlopen
 
@@ -41,6 +43,20 @@ SOURCES_RSS: list[str] = [
     # RH – recherche ciblée "agent IA + RH" (agrégateur, l'IA filtre ensuite)
     "https://news.google.com/rss/search?q=%22AI+agent%22+(recruiting+OR+%22human+resources%22+OR+HR)&hl=en-US&gl=US&ceid=US:en",
 ]
+
+
+# Le site lit la copie du flux fournie par le dernier deploiement GitHub.
+JOURNAL = "http://127.0.0.1:8765"
+JOURNAL_ACTIF = os.getenv("VEILLE_JOURNAL_LOCAL") == "1"
+DOSSIER_GITHUB = "https://github.com/bangaeric26/VeilleIA-Manager/blob/main/journal/"
+FLUX_GITHUB = DOSSIER_GITHUB + "flux.xml"
+FICHIER_RSS = Path(__file__).resolve().parents[1] / "journal" / "flux.xml"
+SOURCES_RSS.insert(0, JOURNAL + "/flux.xml" if JOURNAL_ACTIF else FLUX_GITHUB)
+
+
+def article_demo(url: str) -> bool:
+    prefixe = JOURNAL + "/" if JOURNAL_ACTIF else DOSSIER_GITHUB
+    return url.startswith(prefixe)
 
 
 class TexteArticle(HTMLParser):
@@ -90,7 +106,8 @@ def collecter_rss(url: str, lire_articles: bool = True) -> list[Publication]:
     """Récupère les publications d'un flux RSS. Nécessite : pip install feedparser"""
     import feedparser
 
-    flux = feedparser.parse(lire_url(url))
+    donnees_flux = FICHIER_RSS.read_bytes() if url == FLUX_GITHUB else lire_url(url)
+    flux = feedparser.parse(donnees_flux)
     publications = []
     for entree in flux.entries[:30]:  # les 30 plus récents par source
         lien = entree.get("link", "").strip()
@@ -115,6 +132,8 @@ def collecter_rss(url: str, lire_articles: bool = True) -> list[Publication]:
 
 
 def texte_publication(publication: Publication) -> str:
+    if publication.url.startswith(DOSSIER_GITHUB):
+        return publication.texte
     try:
         return lire_article(publication.url) or publication.texte
     except (OSError, ValueError) as erreur:

@@ -1,6 +1,7 @@
 """Filtrage et extraction des informations explicites dans les articles."""
 import re
 
+from veille import collecte
 from veille.models import Fiche, Publication, NON_RENSEIGNE
 
 MOTS_AGENT_IA = ["agent ia", "agent d'ia", "ai agent", "agents ia", "agentic", "agent autonome"]
@@ -115,7 +116,7 @@ def analyser(publications: list[Publication], utiliser_ia: bool = False) -> list
     fiches = []
     for pub in publications:
         # Sans IA (mode exemple) : on garde les règles
-        if not utiliser_ia:
+        if not utiliser_ia or collecte.article_demo(pub.url):
             if est_pertinent(pub):
                 fiches.append(extraire_fiche(pub))
             continue
