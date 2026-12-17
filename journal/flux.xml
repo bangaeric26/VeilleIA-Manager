@@ -6,7 +6,6 @@
     <description>Articles fictifs pour la soutenance</description>
 
     <!-- Pour publier, supprimer les deux lignes qui entourent item, puis valider sur main. -->
-    <!--
     <item>
       <title>Atlas Démo lance un agent IA nommé « AtlasFacture » pour la finance</title>
       <link>https://github.com/bangaeric26/VeilleIA-Manager/blob/main/journal/AtlasFacture.md</link>
@@ -17,6 +16,6 @@
         <p>Résumé : Publication fictive. Atlas Démo lance un agent IA qui automatise le contrôle des factures avec validation humaine. Il vise à réduire les erreurs de saisie.</p>
       ]]></description>
     </item>
-    -->
+    
   </channel>
 </rss>
