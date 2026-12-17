@@ -1,4 +1,4 @@
-﻿from functools import partial
+from functools import partial
 from http.server import HTTPServer
 from threading import Thread
 from urllib.parse import urlencode
@@ -53,6 +53,13 @@ def test_flux_deploye(tmp_path, monkeypatch):
     <link>{collecte.DOSSIER_GITHUB}Test.md</link>
     <description>Agent : TestFinance</description></item>"""
     flux.write_text(canal.format(item), encoding="utf8")
+
+    def verifier_enregistrement(**options):
+        assert options["sources"] == []
+        assert len(stockage.lire_fiches(base)) == 1
+        return []
+
+    monkeypatch.setattr(collecte, "collecter", verifier_enregistrement)
     for _ in range(2):
         assert pipeline.executer()["fiches_retenues"] == 1
         fiche, = stockage.lire_fiches(base)

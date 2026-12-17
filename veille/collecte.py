@@ -141,14 +141,16 @@ def texte_publication(publication: Publication) -> str:
         return publication.texte
 
 
-def collecter(hors_ligne: bool = False) -> list[Publication]:
+def collecter(hors_ligne: bool = False, *, sources: list[str] | None = None) -> list[Publication]:
     """Point d'entrée appelé par le pipeline."""
-    if hors_ligne or not SOURCES_RSS:
+    if sources is None:
+        sources = SOURCES_RSS
+    if hors_ligne or not sources:
         return []
     publications = {}
     pool = ThreadPoolExecutor(max_workers=12)
     try:
-        flux = {url: pool.submit(collecter_rss, url, lire_articles=False) for url in dict.fromkeys(SOURCES_RSS)}
+        flux = {url: pool.submit(collecter_rss, url, lire_articles=False) for url in dict.fromkeys(sources)}
         termines, _ = wait(flux.values(), timeout=10)
         for url, futur in flux.items():
             if futur not in termines:
