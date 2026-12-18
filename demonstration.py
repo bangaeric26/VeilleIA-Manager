@@ -6,6 +6,8 @@ from http.server import SimpleHTTPRequestHandler, HTTPServer
 from pathlib import Path
 import secrets
 import shutil
+import sqlite3
+from contextlib import closing
 import subprocess
 import sys
 from tempfile import TemporaryDirectory
@@ -16,7 +18,7 @@ import re
 import xml.etree.ElementTree as ET
 
 from veille.models import DOMAINES
-from veille.collecte import JOURNAL, adresse_site
+from veille.collecte import DOSSIER_GITHUB, JOURNAL, adresse_site
 from veille.demo import initialiser, publier
 
 JETON = secrets.token_hex(24)
@@ -46,10 +48,12 @@ class Journal(SimpleHTTPRequestHandler):
             for item in items[:10])
         confirmation = ""
         if urlsplit(self.path).query == "publie" and items:
-            confirmation = '<p role="status">Article en ligne. Le flux RSS est ? jour.</p>'
+            confirmation = '<p role="status">Article en ligne. Le flux RSS est à jour.</p>'
+        elif urlsplit(self.path).query == "session":
+            confirmation = '<p role="status">Le journal a redémarré. Cette page est à jour, vous pouvez publier.</p>'
         corps = FORMULAIRE.substitute(
             jeton=JETON, dashboard=escape(adresse_site(8517)), confirmation=confirmation,
-            nombre=len(items), articles=liens or "<p>Votre premier article appara?tra ici.</p>",
+            nombre=len(items), articles=liens or "<p>Le flux RSS est vide. Publiez votre premier article.</p>",
             options="".join(f"<option>{escape(d)}</option>" for d in DOMAINES),
         ).encode()
         self.send_response(200)
@@ -59,7 +63,11 @@ class Journal(SimpleHTTPRequestHandler):
         self.wfile.write(corps)
 
     def do_POST(self):
-        if self.path != "/" or self.headers.get("Origin") not in (None, JOURNAL, adresse_site(8765)):
+        # Codespaces peut réécrire Origin lors du transfert vers le port local.
+        # Vérifier le contexte du navigateur et le jeton du formulaire.
+        if urlsplit(self.path).path != "/":
+            return self.send_error(404)
+        if self.headers.get("Sec-Fetch-Site") not in (None, "same-origin"):
             return self.send_error(403)
         try:
             taille = int(self.headers.get("Content-Length", "0"))
@@ -68,8 +76,11 @@ class Journal(SimpleHTTPRequestHandler):
             champs = parse_qs(self.rfile.read(taille).decode(), max_num_fields=6)
         except ValueError:
             return self.send_error(400)
-        if champs.get("jeton") != [JETON]:
-            return self.send_error(403)
+        if not secrets.compare_digest(champs.get("jeton", [""])[0].encode(), JETON.encode()):
+            self.send_response(303)
+            self.send_header("Location", "/?session")
+            self.end_headers()
+            return
         valeurs = {}
         for cle, limite in dict(nom=60, titre=150, entreprise=80, texte=3000, domaine=60).items():
             valeur = " ".join(champs.get(cle, [""])[0].split())
@@ -84,20 +95,30 @@ class Journal(SimpleHTTPRequestHandler):
         self.end_headers()
 
 
+def preparer_seance(base, racine):
+    journal = base / "journal"
+    journal.mkdir()
+    initialiser(journal, adresse_site(8765))
+    (base / "data").mkdir()
+    shutil.copy2(racine / "data/cache_ia.json", base / "data/cache_ia.json")
+    # Filtrer les anciennes fiches de test uniquement dans la copie temporaire.
+    with closing(sqlite3.connect((racine / "data/veille.db").as_uri() + "?mode=ro", uri=True)) as source, \
+            closing(sqlite3.connect(base / "data/veille.db")) as copie:
+        source.backup(copie)
+        with copie:
+            for prefixe in {DOSSIER_GITHUB, JOURNAL + "/", adresse_site(8765) + "/"}:
+                copie.execute("DELETE FROM fiches WHERE source LIKE ?", (prefixe + "%",))
+    return journal
+
+
 if __name__ == "__main__":
     racine = Path(__file__).resolve().parent
     with TemporaryDirectory() as dossier:
         base = Path(dossier)
-        journal = racine / ".journal-test"
-        journal.mkdir(exist_ok=True)
-        if not (journal / "flux.xml").exists():
-            initialiser(journal, adresse_site(8765))
+        journal = preparer_seance(base, racine)
         print("Journal", adresse_site(8765), "VeilleIA", adresse_site(8517), flush=True)
         # Chaque séance travaille sur une copie indépendante des archives.
         shutil.copytree(racine / "veille", base / "veille", ignore=shutil.ignore_patterns("__pycache__"))
-        (base / "data").mkdir()
-        for fichier in ("veille.db", "cache_ia.json"):
-            shutil.copy2(racine / "data" / fichier, base / "data" / fichier)
         with HTTPServer(("127.0.0.1", 8765), partial(Journal, directory=str(journal))) as serveur:
             Thread(target=serveur.serve_forever, daemon=True).start()
             try:

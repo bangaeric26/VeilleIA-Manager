@@ -2,7 +2,11 @@ from functools import partial
 from http.server import HTTPServer
 from threading import Thread
 from urllib.parse import urlencode
-from urllib.request import urlopen
+from urllib.request import Request, urlopen
+from urllib.error import HTTPError
+import pytest
+import sqlite3
+import xml.etree.ElementTree as ET
 import re
 
 import demonstration
@@ -22,7 +26,8 @@ def test_journal(tmp_path, monkeypatch):
         monkeypatch.setattr(demonstration, "JOURNAL", url)
         monkeypatch.setattr(collecte, "JOURNAL", url)
         monkeypatch.setattr(collecte, "JOURNAL_ACTIF", True)
-        monkeypatch.setattr(collecte, "SOURCES_RSS", [url + "/flux.xml"])
+        monkeypatch.setenv("CODESPACE_NAME", "journal-test")
+        monkeypatch.setattr(collecte, "SOURCES_RSS", [collecte.flux_journal()])
         Thread(target=serveur.serve_forever, daemon=True).start()
         try:
             assert pipeline.executer()["publications_collectees"] == 0
@@ -33,8 +38,16 @@ def test_journal(tmp_path, monkeypatch):
                 titre="Nouveau service de gestion", entreprise="Atlas & Co",
                 domaine="Finance et comptabilit\u00e9",
                 texte="Atlas Démo lance un agent IA qui automatise le contrôle des factures."))
-            with urlopen(url, article.encode(), timeout=5) as page:
+            headers = {"Origin": "http://localhost:8765", "Sec-Fetch-Site": "same-origin"}
+            with urlopen(Request(url, b"jeton=ancien", headers), timeout=5) as page:
+                assert page.url.endswith("?session")
+            with pytest.raises(HTTPError) as refus:
+                urlopen(Request(url, article.encode(), {"Sec-Fetch-Site": "cross-site"}), timeout=5)
+            assert refus.value.code == 403
+            assert collecte.collecter_rss(url + "/flux.xml") == []
+            with urlopen(Request(url, article.encode(), headers), timeout=5) as page:
                 assert b"Nouveau service" in page.read()
+            assert len(collecte.collecter_rss(url + "/flux.xml")) == 1
             assert stockage.lire_fiches(base) == []
             for _ in range(2):
                 assert pipeline.executer()["fiches_retenues"] == 1
@@ -44,6 +57,33 @@ def test_journal(tmp_path, monkeypatch):
                 assert fiche.application == "Finance et comptabilité"
         finally:
             serveur.shutdown()
+
+
+def test_nouvelle_seance(tmp_path):
+    data = tmp_path / "data"
+    data.mkdir()
+    (data / "cache_ia.json").write_text("{}")
+    db = sqlite3.connect(data / "veille.db")
+    try:
+        db.execute("CREATE TABLE fiches (source TEXT)")
+        db.executemany("INSERT INTO fiches VALUES (?)",
+                       [(collecte.DOSSIER_GITHUB + "AtlasFacture.md",), ("https://example.org/",)])
+        db.commit()
+        for nom in ("premiere", "seconde"):
+            base = tmp_path / nom
+            base.mkdir()
+            journal = demonstration.preparer_seance(base, tmp_path)
+            assert not ET.parse(journal / "flux.xml").findall("channel/item")
+            demonstration.publier(journal, collecte.JOURNAL, "Stock", "test",
+                                  titre="Gestion", entreprise="Atlas", domaine="RH")
+            copie = sqlite3.connect(base / "data/veille.db")
+            try:
+                assert copie.execute("SELECT source FROM fiches").fetchall() == [("https://example.org/",)]
+            finally:
+                copie.close()
+        assert db.execute("SELECT count(*) FROM fiches").fetchone() == (2,)
+    finally:
+        db.close()
 
 
 def test_flux_deploye(tmp_path, monkeypatch):

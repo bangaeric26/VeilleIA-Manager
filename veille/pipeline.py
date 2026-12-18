@@ -4,7 +4,7 @@ from veille import analyse, collecte, stockage
 
 def executer(hors_ligne: bool = False) -> dict:
     sources = [] if hors_ligne else list(collecte.SOURCES_RSS)
-    journal = collecte.JOURNAL + "/flux.xml" if collecte.JOURNAL_ACTIF else collecte.FLUX_GITHUB
+    journal = collecte.flux_journal()
     articles = []
     resultats = []
     if journal in sources:

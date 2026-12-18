@@ -51,13 +51,19 @@ JOURNAL_ACTIF = os.getenv("VEILLE_JOURNAL_LOCAL") == "1"
 DOSSIER_GITHUB = "https://github.com/bangaeric26/VeilleIA-Manager/blob/main/journal/"
 FLUX_GITHUB = DOSSIER_GITHUB + "flux.xml"
 FICHIER_RSS = Path(__file__).resolve().parents[1] / "journal" / "flux.xml"
-SOURCES_RSS.insert(0, JOURNAL + "/flux.xml" if JOURNAL_ACTIF else FLUX_GITHUB)
 
 
 def adresse_site(port: int) -> str:
     nom = os.getenv("CODESPACE_NAME")
     domaine = os.getenv("GITHUB_CODESPACES_PORT_FORWARDING_DOMAIN", "app.github.dev")
     return f"https://{nom}-{port}.{domaine}" if nom else f"http://127.0.0.1:{port}"
+
+
+def flux_journal() -> str:
+    return adresse_site(8765) + "/flux.xml" if JOURNAL_ACTIF else FLUX_GITHUB
+
+
+SOURCES_RSS.insert(0, flux_journal())
 
 
 def article_demo(url: str) -> bool:
@@ -114,6 +120,9 @@ def collecter_rss(url: str, lire_articles: bool = True) -> list[Publication]:
     """Récupère les publications d'un flux RSS. Nécessite : pip install feedparser"""
     import feedparser
 
+    # Le navigateur utilise le port transféré. Le serveur lit le même flux en interne.
+    if JOURNAL_ACTIF and url == flux_journal():
+        url = JOURNAL + "/flux.xml"
     donnees_flux = FICHIER_RSS.read_bytes() if url == FLUX_GITHUB else lire_url(url)
     flux = feedparser.parse(donnees_flux)
     publications = []

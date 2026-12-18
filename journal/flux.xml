@@ -1,31 +1,8 @@
-﻿<?xml version="1.0" encoding="UTF-8"?>
+<?xml version="1.0" encoding="UTF-8"?>
 <rss version="2.0">
   <channel>
     <title>EMINES · Journal de démonstration</title>
     <link>https://github.com/bangaeric26/VeilleIA-Manager/tree/main/journal</link>
     <description>Articles fictifs pour la soutenance</description>
-
-    <item>
-      <title>Atlas Démo lance un agent IA nommé « AtlasEntretien » pour le recrutement</title>
-      <link>https://github.com/bangaeric26/VeilleIA-Manager/blob/main/journal/AtlasEntretien.md</link>
-      <pubDate>Fri, 18 Dec 2026 00:00:00 GMT</pubDate>
-      <description><![CDATA[
-        <p>Agent : AtlasEntretien</p>
-        <p>Entreprise : Atlas Démo</p>
-        <p>Résumé : Publication fictive. Atlas Démo lance un agent IA qui planifie les entretiens de recrutement avec validation humaine. Il propose aux candidats des créneaux disponibles et vise à réduire les délais de réponse.</p>
-      ]]></description>
-    </item>
-
-    <item>
-      <title>Atlas Démo lance un agent IA nommé « AtlasFacture » pour la finance</title>
-      <link>https://github.com/bangaeric26/VeilleIA-Manager/blob/main/journal/AtlasFacture.md</link>
-      <pubDate>Thu, 17 Dec 2026 12:00:00 GMT</pubDate>
-      <description><![CDATA[
-        <p>Agent : AtlasFacture</p>
-        <p>Entreprise : Atlas Démo</p>
-        <p>Résumé : Publication fictive. Atlas Démo lance un agent IA qui automatise le contrôle des factures avec validation humaine. Il vise à réduire les erreurs de saisie.</p>
-      ]]></description>
-    </item>
-    
   </channel>
 </rss>
