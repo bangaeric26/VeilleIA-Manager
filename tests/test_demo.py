@@ -34,18 +34,22 @@ def test_journal(tmp_path, monkeypatch):
             with urlopen(url, timeout=5) as accueil:
                 html = accueil.read().decode()
                 jeton = re.search('name="jeton" value="([^"]+)"', html)[1]
-            article = urlencode(dict(jeton=jeton, nom="AtlasFacture",
+            assert "Journal de test · V2" in html
+            article = urlencode(dict(nom="AtlasFacture",
                 titre="Nouveau service de gestion", entreprise="Atlas & Co",
                 domaine="Finance et comptabilit\u00e9",
                 texte="Atlas Démo lance un agent IA qui automatise le contrôle des factures."))
-            headers = {"Origin": "http://localhost:8765", "Sec-Fetch-Site": "same-origin"}
-            with urlopen(Request(url, b"jeton=ancien", headers), timeout=5) as page:
-                assert page.url.endswith("?session")
-            with pytest.raises(HTTPError) as refus:
-                urlopen(Request(url, article.encode(), {"Sec-Fetch-Site": "cross-site"}), timeout=5)
-            assert refus.value.code == 403
+            endpoint = url + "/publier"
+            for headers in ({"Sec-Fetch-Site": "cross-site"}, {"X-Journal-Token": "ancien"}):
+                with pytest.raises(HTTPError) as refus:
+                    urlopen(Request(endpoint, article.encode(), headers), timeout=5)
+                assert refus.value.code == 409
             assert collecte.collecter_rss(url + "/flux.xml") == []
-            with urlopen(Request(url, article.encode(), headers), timeout=5) as page:
+            headers = {"Origin": "http://localhost:8765", "Sec-Fetch-Site": "same-site",
+                       "X-Journal-Token": jeton}
+            with urlopen(Request(endpoint, article.encode(), headers), timeout=5) as response:
+                assert response.status == 204
+            with urlopen(url + "/?publie", timeout=5) as page:
                 assert b"Nouveau service" in page.read()
             assert len(collecte.collecter_rss(url + "/flux.xml")) == 1
             assert stockage.lire_fiches(base) == []

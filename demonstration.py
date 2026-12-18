@@ -63,12 +63,12 @@ class Journal(SimpleHTTPRequestHandler):
         self.wfile.write(corps)
 
     def do_POST(self):
-        # Codespaces peut réécrire Origin lors du transfert vers le port local.
-        # Vérifier le contexte du navigateur et le jeton du formulaire.
-        if urlsplit(self.path).path != "/":
+        if urlsplit(self.path).path != "/publier":
             return self.send_error(404)
-        if self.headers.get("Sec-Fetch-Site") not in (None, "same-origin"):
-            return self.send_error(403)
+        # En-tête personnalisé et jeton secret. Aucune autorisation CORS.
+        jeton = self.headers.get("X-Journal-Token", "")
+        if not secrets.compare_digest(jeton.encode(), JETON.encode()):
+            return self.send_error(409, "Session du journal expiree")
         try:
             taille = int(self.headers.get("Content-Length", "0"))
             if not 0 < taille < 40000:
@@ -76,11 +76,6 @@ class Journal(SimpleHTTPRequestHandler):
             champs = parse_qs(self.rfile.read(taille).decode(), max_num_fields=6)
         except ValueError:
             return self.send_error(400)
-        if not secrets.compare_digest(champs.get("jeton", [""])[0].encode(), JETON.encode()):
-            self.send_response(303)
-            self.send_header("Location", "/?session")
-            self.end_headers()
-            return
         valeurs = {}
         for cle, limite in dict(nom=60, titre=150, entreprise=80, texte=3000, domaine=60).items():
             valeur = " ".join(champs.get(cle, [""])[0].split())
@@ -90,8 +85,7 @@ class Journal(SimpleHTTPRequestHandler):
         if valeurs["domaine"] not in DOMAINES:
             return self.send_error(400)
         publier(self.directory, adresse_site(8765), **valeurs)
-        self.send_response(303)
-        self.send_header("Location", "/?publie")
+        self.send_response(204)
         self.end_headers()
 
 

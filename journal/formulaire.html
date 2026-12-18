@@ -17,12 +17,12 @@ aside{padding-top:22px;min-width:0}article{padding:16px 0;border-top:1px solid #
 @media(max-width:740px){section{grid-template-columns:1fr}nav a{margin:0 12px 0 0}}
 </style>
 <main>
-<nav><strong>EMINES &nbsp; / &nbsp; Journal de test</strong><div><a href="/flux.xml" target="_blank">Flux RSS ↗</a><a href="$dashboard" target="_blank">VeilleIA Manager ↗</a></div></nav>
+<nav><strong>EMINES &nbsp; / &nbsp; Journal de test · V2</strong><div><a href="/flux.xml" target="_blank">Flux RSS ↗</a><a href="$dashboard" target="_blank">VeilleIA Manager ↗</a></div></nav>
 <h1>Journal des agents IA</h1>
 <p>Publiez un article fictif, puis lancez l’analyse dans VeilleIA Manager pour le retrouver.</p>
 $confirmation
 <section>
-<form method="post" action="/">
+<form method="post" action="/publier">
 <h2>Nouvelle publication</h2>
 <input type="hidden" name="jeton" value="$jeton">
 <label>Titre de l’article<input name="titre" required maxlength="150" placeholder="Un nouvel agent pour anticiper les ruptures de stock"></label>
@@ -30,9 +30,41 @@ $confirmation
 <label>Nom de l’agent IA<input name="nom" required maxlength="60" placeholder="AtlasStock"></label>
 <label>Domaine<select name="domaine" required>$options</select></label>
 <label>Description<textarea name="texte" required rows="4" maxlength="3000" placeholder="L’agent analyse les niveaux de stock et propose des commandes au responsable logistique."></textarea></label>
+<p role="alert" hidden></p>
 <button>Publier l’article</button>
 </form>
 <aside><header><h2>Derniers articles</h2><small>$nombre au total</small></header>
 $articles
 </aside>
-</section></main></html>
+</section></main>
+<script>
+const form = document.querySelector('form');
+const erreur = form.querySelector('[role=alert]');
+const bouton = form.querySelector('button');
+form.addEventListener('submit', async event => {
+  event.preventDefault();
+  if (bouton.disabled) return;
+  bouton.disabled = true;
+  erreur.hidden = true;
+  try {
+    const body = new URLSearchParams(new FormData(form));
+    const token = body.get('jeton');
+    body.delete('jeton');
+    const response = await fetch('/publier', {
+      method: 'POST', body, mode: 'same-origin',
+      headers: {'X-Journal-Token': token}
+    });
+    if (response.status === 204) {
+      location.assign('/?publie');
+      return;
+    }
+    erreur.textContent = response.status === 409
+      ? 'Le journal a redémarré. Copiez votre texte avant de recharger cette page.'
+      : 'Publication refusée (HTTP ' + response.status + '). Vérifiez les champs et le port 8765.';
+  } catch {
+    erreur.textContent = 'Connexion interrompue. Vérifiez le flux RSS avant de réessayer.';
+  }
+  bouton.disabled = false;
+  erreur.hidden = false;
+});
+</script></html>
