@@ -2,7 +2,7 @@
 from veille import analyse, collecte, stockage
 
 
-def executer(hors_ligne: bool = False, *, sur_journal=None) -> dict:
+def executer(hors_ligne: bool = False) -> dict:
     sources = [] if hors_ligne else list(collecte.SOURCES_RSS)
     journal = collecte.JOURNAL + "/flux.xml" if collecte.JOURNAL_ACTIF else collecte.FLUX_GITHUB
     articles = []
@@ -13,15 +13,11 @@ def executer(hors_ligne: bool = False, *, sur_journal=None) -> dict:
             articles = collecte.collecter_rss(journal)
         except (OSError, ValueError) as erreur:
             print(f"[journal] {erreur}")
-            if sur_journal:
-                sur_journal(None)
         else:
             resultats = analyse.analyser(articles, utiliser_ia=True)
             # Une collecte longue ou interrompue ne doit pas perdre le journal.
             if resultats:
                 stockage.sauvegarder(resultats)
-            if sur_journal:
-                sur_journal(resultats)
 
     publications = collecte.collecter(hors_ligne=hors_ligne, sources=sources)
     fiches = analyse.analyser(publications, utiliser_ia=not hors_ligne)

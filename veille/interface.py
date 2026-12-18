@@ -10,7 +10,7 @@ import streamlit as st
 
 sys.path.insert(0, str(Path(__file__).parent.parent))
 
-from veille.collecte import SOURCES_RSS, article_demo
+from veille.collecte import SOURCES_RSS
 from veille.models import DOMAINES, NON_RENSEIGNE
 from veille.pipeline import executer
 from veille.stockage import lire_tableau
@@ -170,21 +170,7 @@ else:
         if st.button("Lancer l’analyse", icon=":material/radar:",
                      type="tertiary", key="lancer_analyse"):
             with st.spinner("Collecte et analyse des publications…"):
-                apercu_journal = st.empty()
-
-                def signaler_journal(resultats):
-                    if resultats is None:
-                        st.warning("Journal RSS inaccessible. La collecte continue.")
-                    elif resultats:
-                        noms = ", ".join(f.agent for f in resultats)
-                        st.success(f"Journal RSS lu et enregistré : {noms}")
-                        with apercu_journal.container():
-                            afficher_fiche(resultats[0])
-                    else:
-                        st.info("Journal RSS lu sans fiche pertinente.")
-
-                executer(sur_journal=signaler_journal)
-                apercu_journal.empty()
+                executer()
                 fiches, bilan = lire_tableau()
 
 with mode:
@@ -289,8 +275,6 @@ with flux:
         and recherche in " ".join(fiche.en_dict().values()).casefold()
     ]
     selection.sort(key=lambda fiche: (fiche.date != NON_RENSEIGNE, fiche.date), reverse=True)
-    if not recherche and not filtres_actifs:
-        selection.sort(key=lambda fiche: not article_demo(fiche.source))
     st.caption(f"{len(selection)} / {len(fiches)} fiches affichées")
     if not selection:
         st.info("Aucune fiche ne correspond à ta recherche.")
