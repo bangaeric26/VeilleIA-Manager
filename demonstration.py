@@ -1,4 +1,4 @@
-﻿"""python demonstration.py — journal indépendant et application d’origine."""
+"""python demonstration.py — journal indépendant et application d’origine."""
 import os
 from functools import partial
 from html import escape
@@ -10,55 +10,77 @@ import subprocess
 import sys
 from tempfile import TemporaryDirectory
 from threading import Thread
-from urllib.parse import parse_qs
+from string import Template
+from urllib.parse import parse_qs, urlsplit
+import re
+import xml.etree.ElementTree as ET
 
-from veille.collecte import JOURNAL
+from veille.models import DOMAINES
+from veille.collecte import JOURNAL, adresse_site
 from veille.demo import initialiser, publier
 
 JETON = secrets.token_hex(24)
+RACINE = Path(__file__).resolve().parent
+FORMULAIRE = Template((RACINE / "journal/formulaire.html").read_text(encoding="utf-8-sig"))
 
 
 class Journal(SimpleHTTPRequestHandler):
+    def end_headers(self):
+        self.send_header("Cache-Control", "no-store")
+        self.send_header("X-Content-Type-Options", "nosniff")
+        super().end_headers()
+
+    def do_HEAD(self):
+        self.send_error(405)
+
     def do_GET(self):
-        if self.path != "/":
+        chemin = urlsplit(self.path).path
+        if chemin == "/flux.xml" or re.fullmatch(r"/[a-f0-9]{32}\.html", chemin):
             return super().do_GET()
-        articles = sorted(Path(self.directory).glob("*.html"), key=lambda p: -p.stat().st_mtime)
-        liens = "".join(f'<li><a href="/{p.name}">{escape(p.read_text(encoding="utf8").split("<h1>")[1].split("</h1>")[0])}</a></li>' for p in articles)
-        corps = f"""<!doctype html><html lang="fr"><meta charset="utf-8">
-        <title>Journal EMINES</title><style>
-        body{{max-width:720px;margin:6vh auto;background:#f5f7fc;color:#143156;font:17px/1.5 Arial}}
-        form{{background:white;padding:24px;border-radius:12px}}input,textarea,button{{display:block;
-        font:inherit;padding:10px;margin:8px 0 18px;width:100%;box-sizing:border-box;border:1px solid #aabbd0}}
-        button{{background:#173c72;color:white;cursor:pointer}}a{{color:#19569a}}</style>
-        EMINES · SOURCE FICTIVE <h1>Journal des agents IA</h1>
-        <a href="/flux.xml" target="_blank">Flux RSS</a> · {len(articles)} publication(s)
-        <ul>{liens}</ul>
-        <form method="post"><input type="hidden" name="jeton" value="{JETON}">
-        <label>Nom de l’agent<input name="nom" required maxlength="60" value="AtlasFacture"></label>
-        <label>Article<textarea name="texte" rows="5" required maxlength="3000">Atlas Démo lance un agent IA pour la comptabilité. Il automatise le contrôle des factures avec validation humaine. Il vise à réduire les erreurs de saisie.</textarea></label>
-        <button>Publier dans le journal</button></form></html>""".encode()
+        if chemin != "/":
+            return self.send_error(404)
+        items = ET.parse(Path(self.directory) / "flux.xml").findall("channel/item")
+        liens = "".join(
+            f'<article><small>{escape(item.findtext("category", ""))}</small>'
+            f'<a href="/{Path(item.findtext("link")).name}">{escape(item.findtext("title"))}</a></article>'
+            for item in items[:10])
+        confirmation = ""
+        if urlsplit(self.path).query == "publie" and items:
+            confirmation = '<p role="status">Article en ligne. Le flux RSS est ? jour.</p>'
+        corps = FORMULAIRE.substitute(
+            jeton=JETON, dashboard=escape(adresse_site(8517)), confirmation=confirmation,
+            nombre=len(items), articles=liens or "<p>Votre premier article appara?tra ici.</p>",
+            options="".join(f"<option>{escape(d)}</option>" for d in DOMAINES),
+        ).encode()
         self.send_response(200)
         self.send_header("Content-Type", "text/html; charset=utf-8")
-        self.send_header("Cache-Control", "no-store")
+        self.send_header("Content-Length", str(len(corps)))
         self.end_headers()
         self.wfile.write(corps)
 
     def do_POST(self):
-        if self.path != "/" or self.headers.get("Host") != JOURNAL.split("//")[1]:
+        if self.path != "/" or self.headers.get("Origin") not in (None, JOURNAL, adresse_site(8765)):
             return self.send_error(403)
-        taille = int(self.headers.get("Content-Length", "0"))
-        if not 0 < taille < 40000:
+        try:
+            taille = int(self.headers.get("Content-Length", "0"))
+            if not 0 < taille < 40000:
+                return self.send_error(400)
+            champs = parse_qs(self.rfile.read(taille).decode(), max_num_fields=6)
+        except ValueError:
             return self.send_error(400)
-        champs = parse_qs(self.rfile.read(taille).decode())
         if champs.get("jeton") != [JETON]:
             return self.send_error(403)
-        nom = champs.get("nom", [""])[0].strip()
-        texte = champs.get("texte", [""])[0].strip()
-        if not nom or not texte:
+        valeurs = {}
+        for cle, limite in dict(nom=60, titre=150, entreprise=80, texte=3000, domaine=60).items():
+            valeur = " ".join(champs.get(cle, [""])[0].split())
+            if not valeur or len(valeur) > limite or not valeur.isprintable() or "\uffff" in valeur:
+                return self.send_error(400)
+            valeurs[cle] = valeur
+        if valeurs["domaine"] not in DOMAINES:
             return self.send_error(400)
-        publier(self.directory, JOURNAL, nom, texte)
+        publier(self.directory, adresse_site(8765), **valeurs)
         self.send_response(303)
-        self.send_header("Location", "/")
+        self.send_header("Location", "/?publie")
         self.end_headers()
 
 
@@ -66,9 +88,11 @@ if __name__ == "__main__":
     racine = Path(__file__).resolve().parent
     with TemporaryDirectory() as dossier:
         base = Path(dossier)
-        journal = base / "journal"
-        journal.mkdir()
-        initialiser(journal, JOURNAL)
+        journal = racine / ".journal-test"
+        journal.mkdir(exist_ok=True)
+        if not (journal / "flux.xml").exists():
+            initialiser(journal, adresse_site(8765))
+        print("Journal", adresse_site(8765), "VeilleIA", adresse_site(8517), flush=True)
         # Chaque séance travaille sur une copie indépendante des archives.
         shutil.copytree(racine / "veille", base / "veille", ignore=shutil.ignore_patterns("__pycache__"))
         (base / "data").mkdir()

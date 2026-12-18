@@ -120,15 +120,22 @@ Le tableau de bord Streamlit permet de :
 - Utiliser des Pull Requests pour intégrer le code.
 - Tester le programme avant chaque intégration.
 - Ne jamais publier de clés API sur GitHub.
-## Démonstration RSS devant le jury
 
-Le tableau de bord conserve son interface habituelle. En ligne, la collecte lit la copie de [journal/flux.xml](journal/flux.xml) du dernier déploiement. Le journal contient un article fictif désactivé. Seuls les articles du journal de démonstration passent par les règles locales au lieu de Gemini.
+## Journal de test dans GitHub Codespaces
 
-1. Lancez l’analyse puis cherchez `AtlasFacture`. Au premier essai, la recherche doit rester vide.
-2. [Modifiez le flux sur GitHub](https://github.com/bangaeric26/VeilleIA-Manager/edit/main/journal/flux.xml). Supprimez uniquement les lignes contenant `<!--` et `-->` seules autour de l’élément `<item>`. Validez sur `main`.
-3. Attendez que Streamlit charge la nouvelle version. Cliquez sur **Lancer l’analyse** puis cherchez `AtlasFacture`. Le total général peut aussi varier avec les autres sources.
-4. Relancez la collecte. Une même URL ne produit qu’une fiche. Remettre l’article en commentaire ne supprime pas une fiche déjà archivée. Pour une nouvelle répétition, utilisez un nom et un lien inédits.
+Dans le terminal du Codespace, après installation des dépendances, lancez les deux sites ensemble avec la commande suivante.
 
-Si le site affiche seulement **Actualiser**, le mode partage est actif. La collecte doit être lancée depuis une instance sans `VEILLE_CODE`.
+```bash
+python demonstration.py
+```
 
-Pour une répétition locale indépendante, lancez `python demonstration.py` à la racine. Ouvrez [le journal local](http://127.0.0.1:8765/) et [le tableau de bord](http://127.0.0.1:8517/). Les publications locales restent sur cet ordinateur.
+Ouvrez **Ports** et gardez les deux ports privés. Cliquez sur le globe du port **8765** pour ouvrir le journal. Le lien **VeilleIA Manager** en haut du journal ouvre le tableau de bord de démonstration sur **8517**. Gardez le terminal ouvert.
+
+1. Sur le tableau de bord, cherchez un nom inédit, par exemple `AtlasStock`.
+2. Dans le journal, saisissez le titre, l’entreprise, le nom de l’agent, le domaine et la description. Cliquez sur **Publier l’article**.
+3. Dans VeilleIA Manager, cliquez sur **Lancer l’analyse**. Recherchez le nom saisi. Ouvrez le lien de la fiche pour lire l’article.
+4. Relancez l’analyse pour vérifier que la même URL ne produit qu’une fiche.
+
+Le formulaire génère le flux RSS à chaque publication. Le domaine est fourni par l’auteur et les règles locales traitent le journal sans Gemini. La collecte lit les 30 articles les plus récents du flux. Les autres sources restent configurées.
+
+Les publications persistent dans le dossier ignoré `.journal-test/` de ce Codespace. La base de la démonstration est une copie temporaire recréée au lancement. Les articles ne sont pas envoyés sur GitHub ni sur le site public. L’application lancée séparément sur le port 8501 utilise le flux statique du dépôt.

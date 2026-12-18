@@ -54,7 +54,15 @@ FICHIER_RSS = Path(__file__).resolve().parents[1] / "journal" / "flux.xml"
 SOURCES_RSS.insert(0, JOURNAL + "/flux.xml" if JOURNAL_ACTIF else FLUX_GITHUB)
 
 
+def adresse_site(port: int) -> str:
+    nom = os.getenv("CODESPACE_NAME")
+    domaine = os.getenv("GITHUB_CODESPACES_PORT_FORWARDING_DOMAIN", "app.github.dev")
+    return f"https://{nom}-{port}.{domaine}" if nom else f"http://127.0.0.1:{port}"
+
+
 def article_demo(url: str) -> bool:
+    if JOURNAL_ACTIF and url.startswith(adresse_site(8765) + "/"):
+        return True
     prefixe = JOURNAL + "/" if JOURNAL_ACTIF else DOSSIER_GITHUB
     return url.startswith(prefixe)
 
@@ -132,7 +140,7 @@ def collecter_rss(url: str, lire_articles: bool = True) -> list[Publication]:
 
 
 def texte_publication(publication: Publication) -> str:
-    if publication.url.startswith(DOSSIER_GITHUB):
+    if article_demo(publication.url):
         return publication.texte
     try:
         return lire_article(publication.url) or publication.texte

@@ -1,0 +1,38 @@
+﻿<!doctype html>
+<html lang="fr">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Journal des agents IA · EMINES</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f6f5ef;color:#152f40;font:16px/1.5 system-ui,sans-serif}
+main{max-width:1100px;margin:auto;padding:30px 5%}nav,header{display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap}
+nav{border-bottom:1px solid #afbbb9;padding-bottom:16px}nav strong,small{font-size:12px;font-weight:750;letter-spacing:.08em;text-transform:uppercase}
+a,small{color:#08685c}nav a{margin-left:16px}h1,h2{font-family:Georgia,serif;line-height:1.1}h1{font-size:clamp(34px,5vw,58px);margin:32px 0 12px;letter-spacing:-.04em}
+h2{font-size:25px;margin:0 0 16px}p{margin:0 0 22px;color:#49616b}
+section{display:grid;grid-template-columns:1.5fr 1fr;gap:30px}form{background:white;padding:clamp(16px,3vw,30px);border:1px solid #d5ddda;border-radius:12px}
+label{font-size:14px;font-weight:650;display:block}input,textarea,select,button{font:16px/1.4 system-ui;width:100%;padding:11px;border-radius:6px;border:1px solid #b1bfbe;background:white;color:inherit;margin:5px 0 15px}
+textarea{resize:vertical}button{background:#08685c;color:white;font-weight:650;cursor:pointer;margin-bottom:0}button:hover{background:#06443e}
+aside{padding-top:22px;min-width:0}article{padding:16px 0;border-top:1px solid #bfcbc7;overflow-wrap:anywhere}article a{display:block;font:bold 21px/1.25 Georgia;color:inherit;margin-top:7px;text-decoration:none}article a:hover{text-decoration:underline}
+[role=status]{background:#d9eee2;padding:16px;color:#124538;border-left:4px solid #08685c}
+@media(max-width:740px){section{grid-template-columns:1fr}nav a{margin:0 12px 0 0}}
+</style>
+<main>
+<nav><strong>EMINES &nbsp; / &nbsp; Journal de test</strong><div><a href="/flux.xml" target="_blank">Flux RSS ↗</a><a href="$dashboard" target="_blank">VeilleIA Manager ↗</a></div></nav>
+<h1>Journal des agents IA</h1>
+<p>Publiez un article fictif, puis lancez l’analyse dans VeilleIA Manager pour le retrouver.</p>
+$confirmation
+<section>
+<form method="post" action="/">
+<h2>Nouvelle publication</h2>
+<input type="hidden" name="jeton" value="$jeton">
+<label>Titre de l’article<input name="titre" required maxlength="150" placeholder="Un nouvel agent pour anticiper les ruptures de stock"></label>
+<label>Entreprise<input name="entreprise" required maxlength="80" placeholder="Atlas Logistique"></label>
+<label>Nom de l’agent IA<input name="nom" required maxlength="60" placeholder="AtlasStock"></label>
+<label>Domaine<select name="domaine" required>$options</select></label>
+<label>Description<textarea name="texte" required rows="4" maxlength="3000" placeholder="L’agent analyse les niveaux de stock et propose des commandes au responsable logistique."></textarea></label>
+<button>Publier l’article</button>
+</form>
+<aside><header><h2>Derniers articles</h2><small>$nombre au total</small></header>
+$articles
+</aside>
+</section></main></html>

@@ -2,7 +2,7 @@
 import re
 
 from veille import collecte
-from veille.models import Fiche, Publication, NON_RENSEIGNE
+from veille.models import DOMAINES, Fiche, Publication, NON_RENSEIGNE
 
 MOTS_AGENT_IA = ["agent ia", "agent d'ia", "ai agent", "agents ia", "agentic", "agent autonome"]
 MOTS_NOUVEAUTE = r"\b(?:nouve(?:au|lle|aux|lles)|déploi\w*|lanc\w*|annonce\w*|introdu\w*|présent\w*|new|launch\w*|releas\w*|unveil\w*|deploy\w*|introduc\w*|announc\w*)\b"
@@ -30,6 +30,10 @@ def est_pertinent(pub: Publication) -> bool:
 def classer_domaine(pub: Publication) -> str:
     """Renvoie le domaine managérial le plus cité, ou 'Non renseigné'."""
     texte = f"{pub.titre} {pub.texte}".lower()
+    if collecte.article_demo(pub.url):
+        domaine_saisi = extraire_champ(pub.texte, r"^Domaine : ([^\n]+)")
+        if domaine_saisi in DOMAINES:
+            return domaine_saisi
     scores = {
         domaine: sum(len(re.findall(r"\b" + re.escape(mot) + (r"\b" if mot == "rh" else ""), texte))
                      for mot in mots)

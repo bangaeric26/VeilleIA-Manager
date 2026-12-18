@@ -1,4 +1,4 @@
-"""Source RSS fictive, isolée des archives de production."""
+"""Journal RSS de soutenance. Aucun accès en écriture au dépôt distant."""
 from datetime import datetime, timezone
 from email.utils import format_datetime
 from html import escape
@@ -7,34 +7,37 @@ from uuid import uuid4
 import xml.etree.ElementTree as ET
 
 
-
-
 def initialiser(dossier, url):
     racine = ET.Element("rss", version="2.0")
     canal = ET.SubElement(racine, "channel")
     ET.SubElement(canal, "title").text = "EMINES · Journal de démonstration"
-    ET.SubElement(canal, "link").text = url + "/flux.xml"
+    ET.SubElement(canal, "link").text = url + "/"
     ET.SubElement(canal, "description").text = "Publications fictives"
     ET.ElementTree(racine).write(Path(dossier) / "flux.xml", encoding="utf-8")
 
 
-def publier(dossier, url, nom, texte):
+def publier(dossier, url, nom, texte, *, titre, entreprise, domaine):
     fichier = Path(dossier) / "flux.xml"
     arbre = ET.parse(fichier)
     canal = arbre.find("channel")
     page = uuid4().hex + ".html"
-    titre = f"Atlas Démo lance un agent IA nommé « {nom} » pour la finance"
+    date = datetime.now(timezone.utc)
     corps = "".join(f"<p>{escape(ligne)}</p>" for ligne in [
-        texte, f"Agent : {nom}", "Entreprise : Atlas Démo", f"Résumé : {texte}",
+        f"Domaine : {domaine}", f"Agent : {nom}", f"Entreprise : {entreprise}",
+        f"{entreprise} lance un agent IA pour le domaine {domaine}.",
+        f"Résumé : {texte}",
     ])
     (Path(dossier) / page).write_text(
-        '<!doctype html><meta charset="utf-8"><title>Journal EMINES</title>'
-        '<style>body{max-width:720px;margin:10vh auto;font:20px/1.6 Arial;color:#17325f}</style>'
-        f'Publication fictive · EMINES<h1>{escape(titre)}</h1><article>{corps}</article>',
-        encoding="utf-8")
+        '<!doctype html><html lang="fr"><meta charset="utf-8">'
+        '<meta name="viewport" content="width=device-width, initial-scale=1">'
+        f'<title>{escape(titre)}</title>'
+        '<style>body{max-width:700px;margin:9vh auto;padding:20px;font:19px/1.6 system-ui;color:#122d40}'
+        'a{color:#08695e}h1{font: bold 42px Georgia}p{overflow-wrap:anywhere}</style>'
+        f'<a href="/">← Journal des agents IA</a><p>Publication fictive · {date:%d/%m/%Y}</p>'
+        f'<h1>{escape(titre)}</h1><article>{corps}</article></html>', encoding="utf-8")
     item = ET.Element("item")
     for cle, valeur in dict(title=titre, link=url + "/" + page, description=corps,
-                            pubDate=format_datetime(datetime.now(timezone.utc))).items():
+                            category=domaine, pubDate=format_datetime(date)).items():
         ET.SubElement(item, cle).text = valeur
     canal.insert(3, item)
     temporaire = fichier.with_suffix(".tmp")

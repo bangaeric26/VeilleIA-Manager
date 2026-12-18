@@ -3,6 +3,7 @@ from http.server import HTTPServer
 from threading import Thread
 from urllib.parse import urlencode
 from urllib.request import urlopen
+import re
 
 import demonstration
 from veille import collecte, pipeline, stockage
@@ -25,15 +26,21 @@ def test_journal(tmp_path, monkeypatch):
         Thread(target=serveur.serve_forever, daemon=True).start()
         try:
             assert pipeline.executer()["publications_collectees"] == 0
-            article = urlencode(dict(jeton=demonstration.JETON, nom="AtlasFacture",
+            with urlopen(url, timeout=5) as accueil:
+                html = accueil.read().decode()
+                jeton = re.search('name="jeton" value="([^"]+)"', html)[1]
+            article = urlencode(dict(jeton=jeton, nom="AtlasFacture",
+                titre="Nouveau service de gestion", entreprise="Atlas & Co",
+                domaine="Finance et comptabilit\u00e9",
                 texte="Atlas Démo lance un agent IA qui automatise le contrôle des factures."))
             with urlopen(url, article.encode(), timeout=5) as page:
-                assert b"AtlasFacture" in page.read()
+                assert b"Nouveau service" in page.read()
             assert stockage.lire_fiches(base) == []
             for _ in range(2):
                 assert pipeline.executer()["fiches_retenues"] == 1
                 fiche, = stockage.lire_fiches(base)
                 assert fiche.agent == "AtlasFacture"
+                assert fiche.entreprise == "Atlas & Co"
                 assert fiche.application == "Finance et comptabilité"
         finally:
             serveur.shutdown()
@@ -64,3 +71,22 @@ def test_flux_deploye(tmp_path, monkeypatch):
         assert pipeline.executer()["fiches_retenues"] == 1
         fiche, = stockage.lire_fiches(base)
         assert fiche.agent == "TestFinance"
+
+
+def test_liens_codespaces(tmp_path, monkeypatch):
+    from veille.demo import publier
+
+    monkeypatch.setenv("CODESPACE_NAME", "journal-test")
+    monkeypatch.setenv("GITHUB_CODESPACES_PORT_FORWARDING_DOMAIN", "app.github.dev")
+    monkeypatch.setattr(collecte, "JOURNAL_ACTIF", True)
+    url = collecte.adresse_site(8765)
+    assert url == "https://journal-test-8765.app.github.dev"
+    initialiser(tmp_path, url)
+    page = publier(tmp_path, url, "AtlasStock", "Un agent pour le stock.",
+                   entreprise="Atlas", titre="Gestion des stocks", domaine="Stratégie")
+    monkeypatch.setattr(collecte, "lire_url", lambda _: (tmp_path / "flux.xml").read_bytes())
+    article, = collecte.collecter_rss(collecte.JOURNAL + "/flux.xml")
+    assert article.url == url + "/" + page
+    fiche, = pipeline.analyse.analyser([article], utiliser_ia=True)
+    assert fiche.application == "Stratégie"
+    assert fiche.agent == "AtlasStock"
