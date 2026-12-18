@@ -7,13 +7,20 @@ from uuid import uuid4
 import xml.etree.ElementTree as ET
 
 
+def enregistrer(arbre, fichier):
+    ET.indent(arbre, space="  ")
+    temporaire = fichier.with_suffix(".tmp")
+    arbre.write(temporaire, encoding="utf-8", xml_declaration=True)
+    temporaire.replace(fichier)
+
+
 def initialiser(dossier, url):
     racine = ET.Element("rss", version="2.0")
     canal = ET.SubElement(racine, "channel")
     ET.SubElement(canal, "title").text = "EMINES · Journal de démonstration"
     ET.SubElement(canal, "link").text = url + "/"
     ET.SubElement(canal, "description").text = "Publications fictives"
-    ET.ElementTree(racine).write(Path(dossier) / "flux.xml", encoding="utf-8")
+    enregistrer(ET.ElementTree(racine), Path(dossier) / "flux.xml")
 
 
 def publier(dossier, url, nom, texte, *, titre, entreprise, domaine):
@@ -40,7 +47,5 @@ def publier(dossier, url, nom, texte, *, titre, entreprise, domaine):
                             category=domaine, pubDate=format_datetime(date)).items():
         ET.SubElement(item, cle).text = valeur
     canal.insert(3, item)
-    temporaire = fichier.with_suffix(".tmp")
-    arbre.write(temporaire, encoding="utf-8")
-    temporaire.replace(fichier)
+    enregistrer(arbre, fichier)
     return page

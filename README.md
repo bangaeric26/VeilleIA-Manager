@@ -138,4 +138,6 @@ Ouvrez **Ports** et gardez les deux ports privés. Cliquez sur le globe du port 
 
 Le formulaire génère le flux RSS à chaque publication. Le domaine est fourni par l’auteur et les règles locales traitent le journal sans Gemini. La collecte lit les 30 articles les plus récents du flux. Les autres sources restent configurées.
 
-Chaque lancement de `python demonstration.py` crée un flux RSS vide et une copie temporaire des archives sans les anciennes fiches de test. Actualiser la page conserve les articles de la séance. Arrêter le serveur met fin à la séance et supprime les publications temporaires. Le flux du port 8765 est celui que lit le tableau de bord du port 8517. Les publications ne sont ni envoyées sur GitHub ni transmises au site public.
+Le journal crée `journal/flux.xml` au premier lancement et l’actualise à chaque publication. Ce fichier et les pages des articles restent dans le même Codespace après un redémarrage. Git les ignore. Supprimer le Codespace supprime aussi ces fichiers.
+
+Après un redémarrage, relancez l’analyse sur le port 8517 pour retrouver les articles dans la copie temporaire des archives. Pour repartir de zéro, cliquez sur **Réinitialiser le journal** sur le port 8765 et confirmez. Actualisez ensuite le tableau de bord. La base originale et le site public restent inchangés.

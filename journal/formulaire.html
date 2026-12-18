@@ -35,12 +35,24 @@ $confirmation
 </form>
 <aside><header><h2>Derniers articles</h2><small>$nombre au total</small></header>
 $articles
+<button type="button" id="reset" style="background:white;color:#863423;border-color:#ceb6ab">Réinitialiser le journal</button>
 </aside>
 </section></main>
 <script>
 const form = document.querySelector('form');
 const erreur = form.querySelector('[role=alert]');
 const bouton = form.querySelector('button');
+document.querySelector('#reset').onclick = async () => {
+  if (!confirm('Supprimer les articles du journal, vider le flux RSS et retirer leurs fiches de démonstration ?')) return;
+  try {
+    const response = await fetch('/reinitialiser', {
+      method: 'POST', mode: 'same-origin',
+      headers: {'X-Journal-Token': form.elements.jeton.value}
+    });
+    if (response.status === 204) return location.assign('/');
+  } catch {}
+  alert('Réinitialisation impossible. Rechargez le journal et réessayez.');
+};
 form.addEventListener('submit', async event => {
   event.preventDefault();
   if (bouton.disabled) return;

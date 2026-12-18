@@ -63,12 +63,18 @@ class Journal(SimpleHTTPRequestHandler):
         self.wfile.write(corps)
 
     def do_POST(self):
-        if urlsplit(self.path).path != "/publier":
+        chemin = urlsplit(self.path).path
+        if chemin not in ("/publier", "/reinitialiser"):
             return self.send_error(404)
         # En-tête personnalisé et jeton secret. Aucune autorisation CORS.
         jeton = self.headers.get("X-Journal-Token", "")
         if not secrets.compare_digest(jeton.encode(), JETON.encode()):
             return self.send_error(409, "Session du journal expiree")
+        if chemin == "/reinitialiser":
+            reinitialiser(Path(self.directory), self.server.base_demo)
+            self.send_response(204)
+            self.end_headers()
+            return
         try:
             taille = int(self.headers.get("Content-Length", "0"))
             if not 0 < taille < 40000:
@@ -89,10 +95,23 @@ class Journal(SimpleHTTPRequestHandler):
         self.end_headers()
 
 
+def reinitialiser(journal, base_demo):
+    liens = [noeud.text or "" for noeud in ET.parse(journal / "flux.xml").findall("channel/item/link")]
+    url = adresse_site(8765)
+    pages = [lien for lien in liens if re.fullmatch(re.escape(url) + r"/[a-f0-9]{32}\.html", lien)]
+    with closing(sqlite3.connect(base_demo)) as copie, copie:
+        copie.executemany("DELETE FROM fiches WHERE source = ?", [(lien,) for lien in pages])
+        initialiser(journal, url)
+    for lien in pages:
+        (journal / lien.rsplit("/", 1)[1]).unlink(missing_ok=True)
+
+
 def preparer_seance(base, racine):
-    journal = base / "journal"
-    journal.mkdir()
-    initialiser(journal, adresse_site(8765))
+    journal = racine / "journal"
+    journal.mkdir(exist_ok=True)
+    flux = journal / "flux.xml"
+    if not flux.exists() or not flux.read_bytes().decode("utf-8-sig").strip():
+        initialiser(journal, adresse_site(8765))
     (base / "data").mkdir()
     shutil.copy2(racine / "data/cache_ia.json", base / "data/cache_ia.json")
     # Filtrer les anciennes fiches de test uniquement dans la copie temporaire.
@@ -114,6 +133,7 @@ if __name__ == "__main__":
         # Chaque séance travaille sur une copie indépendante des archives.
         shutil.copytree(racine / "veille", base / "veille", ignore=shutil.ignore_patterns("__pycache__"))
         with HTTPServer(("127.0.0.1", 8765), partial(Journal, directory=str(journal))) as serveur:
+            serveur.base_demo = base / "data/veille.db"
             Thread(target=serveur.serve_forever, daemon=True).start()
             try:
                 subprocess.run([

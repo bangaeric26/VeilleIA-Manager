@@ -22,6 +22,7 @@ def test_journal(tmp_path, monkeypatch):
     monkeypatch.setattr(stockage, "sauvegarder", partial(enregistrer, chemin=base))
     with HTTPServer(("127.0.0.1", 0), partial(demonstration.Journal, directory=str(journal))) as serveur:
         url = f"http://127.0.0.1:{serveur.server_port}"
+        serveur.base_demo = base
         initialiser(journal, url)
         monkeypatch.setattr(demonstration, "JOURNAL", url)
         monkeypatch.setattr(collecte, "JOURNAL", url)
@@ -59,6 +60,11 @@ def test_journal(tmp_path, monkeypatch):
                 assert fiche.agent == "AgentTest"
                 assert fiche.entreprise == "Atlas & Co"
                 assert fiche.application == "Finance et comptabilité"
+            with urlopen(Request(url + "/reinitialiser", b"", headers), timeout=5) as page:
+                assert page.status == 204
+            assert not stockage.lire_fiches(base)
+            assert not collecte.collecter_rss(url + "/flux.xml")
+            assert not list(journal.glob("*.html"))
         finally:
             serveur.shutdown()
 
@@ -73,13 +79,21 @@ def test_nouvelle_seance(tmp_path):
         db.executemany("INSERT INTO fiches VALUES (?)",
                        [(collecte.DOSSIER_GITHUB + "AgentTest.md",), ("https://example.org/",)])
         db.commit()
+        (tmp_path / "journal").mkdir()
+        (tmp_path / "journal/flux.xml").touch()
         for nom in ("premiere", "seconde"):
             base = tmp_path / nom
             base.mkdir()
             journal = demonstration.preparer_seance(base, tmp_path)
-            assert not ET.parse(journal / "flux.xml").findall("channel/item")
-            demonstration.publier(journal, collecte.JOURNAL, "Stock", "test",
-                                  titre="Gestion", entreprise="Atlas", domaine="RH")
+            assert journal == tmp_path / "journal"
+            items = ET.parse(journal / "flux.xml").findall("channel/item")
+            if nom == "premiere":
+                assert not items
+                page = demonstration.publier(journal, collecte.JOURNAL, "Stock", "test",
+                                              titre="Gestion", entreprise="Atlas", domaine="RH")
+            else:
+                assert len(items) == 1 and items[0].findtext("title") == "Gestion"
+                assert (journal / page).exists()
             copie = sqlite3.connect(base / "data/veille.db")
             try:
                 assert copie.execute("SELECT source FROM fiches").fetchall() == [("https://example.org/",)]
