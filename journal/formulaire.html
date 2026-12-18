@@ -19,7 +19,7 @@ aside{padding-top:22px;min-width:0}article{padding:16px 0;border-top:1px solid #
 <main>
 <nav><strong>EMINES &nbsp; / &nbsp; Journal de test · V2</strong><div><a href="/flux.xml" target="_blank">Flux RSS ↗</a><a href="$dashboard" target="_blank">VeilleIA Manager ↗</a></div></nav>
 <h1>Journal des agents IA</h1>
-<p>Publiez un article fictif, puis lancez l’analyse dans VeilleIA Manager pour le retrouver.</p>
+<p><strong>$mode</strong> · Actualisez la page pour lire les dernières publications.</p>
 $confirmation
 <section>
 <form method="post" action="/publier">
@@ -43,7 +43,7 @@ const form = document.querySelector('form');
 const erreur = form.querySelector('[role=alert]');
 const bouton = form.querySelector('button');
 document.querySelector('#reset').onclick = async () => {
-  if (!confirm('Supprimer les articles du journal, vider le flux RSS et retirer leurs fiches de démonstration ?')) return;
+  if (!confirm('Vider le journal et retirer les fiches de démonstration ? En mode partagé, cette action concerne toute l’équipe.')) return;
   try {
     const response = await fetch('/reinitialiser', {
       method: 'POST', mode: 'same-origin',

@@ -138,6 +138,10 @@ Ouvrez **Ports** et gardez les deux ports privés. Cliquez sur le globe du port 
 
 Le formulaire génère le flux RSS à chaque publication. Le domaine est fourni par l’auteur et les règles locales traitent le journal sans Gemini. La collecte lit les 30 articles les plus récents du flux. Les autres sources restent configurées.
 
-Le journal crée `journal/flux.xml` au premier lancement et l’actualise à chaque publication. Ce fichier et les pages des articles restent dans le même Codespace après un redémarrage. Git les ignore. Supprimer le Codespace supprime aussi ces fichiers.
+### Partage entre coéquipiers
 
-Après un redémarrage, relancez l’analyse sur le port 8517 pour retrouver les articles dans la copie temporaire des archives. Pour repartir de zéro, cliquez sur **Réinitialiser le journal** sur le port 8765 et confirmez. Actualisez ensuite le tableau de bord. La base originale et le site public restent inchangés.
+Dans Codespaces, chaque publication est enregistrée dans [publications.json sur la branche journal-partage](https://github.com/bangaeric26/VeilleIA-Manager/blob/journal-partage/publications.json) du dépôt d’origine. Les membres de l’équipe doivent avoir accès au même dépôt et disposer du droit d’écriture pour publier. Utilisez uniquement des données fictives. Les versions précédentes restent dans l’historique Git.
+
+Actualisez le journal ou lancez l’analyse pour récupérer les publications de l’équipe. Chaque Codespace reconstruit son fichier `journal/flux.xml` et ses liens locaux. Si deux publications arrivent simultanément et que Git refuse la seconde, actualisez le journal avant de réessayer. Les anciens articles locaux sont sauvegardés dans `.journal-test/avant-partage/` lors du premier démarrage et restent privés. Hors Codespaces, le journal fonctionne localement.
+
+Après un redémarrage, relancez l’analyse sur le port 8517 pour retrouver les articles dans la copie temporaire des archives. **Réinitialiser le journal** vide le journal pour toute l’équipe en mode partagé. Les coéquipiers voient ce changement à la prochaine actualisation de leur journal. La base originale et le site public restent inchangés.

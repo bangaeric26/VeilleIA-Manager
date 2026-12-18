@@ -20,6 +20,7 @@ import xml.etree.ElementTree as ET
 from veille.models import DOMAINES
 from veille.collecte import DOSSIER_GITHUB, JOURNAL, adresse_site
 from veille.demo import initialiser, publier
+from veille.partage import JournalEquipe
 
 JETON = secrets.token_hex(24)
 RACINE = Path(__file__).resolve().parent
@@ -27,6 +28,19 @@ FORMULAIRE = Template((RACINE / "journal/formulaire.html").read_text(encoding="u
 
 
 class Journal(SimpleHTTPRequestHandler):
+    def synchroniser(self, modification=None):
+        equipe = getattr(self.server, "equipe", None)
+        if equipe is None:
+            return True
+        try:
+            equipe.synchroniser(self.directory, adresse_site(8765), self.server.base_demo,
+                                reinitialiser, modification)
+            return True
+        except (subprocess.SubprocessError, OSError, ValueError, KeyError, TypeError) as exc:
+            print("Journal partagé indisponible", type(exc).__name__, flush=True)
+            self.send_error(503, "Actualisez le journal et verifiez vos droits GitHub")
+            return False
+
     def end_headers(self):
         self.send_header("Cache-Control", "no-store")
         self.send_header("X-Content-Type-Options", "nosniff")
@@ -37,6 +51,8 @@ class Journal(SimpleHTTPRequestHandler):
 
     def do_GET(self):
         chemin = urlsplit(self.path).path
+        if chemin in ("/", "/flux.xml") and not self.synchroniser():
+            return
         if chemin == "/flux.xml" or re.fullmatch(r"/[a-f0-9]{32}\.html", chemin):
             return super().do_GET()
         if chemin != "/":
@@ -52,6 +68,7 @@ class Journal(SimpleHTTPRequestHandler):
         elif urlsplit(self.path).query == "session":
             confirmation = '<p role="status">Le journal a redémarré. Cette page est à jour, vous pouvez publier.</p>'
         corps = FORMULAIRE.substitute(
+            mode="Journal partagé sur GitHub" if getattr(self.server, "equipe", None) else "Journal local",
             jeton=JETON, dashboard=escape(adresse_site(8517)), confirmation=confirmation,
             nombre=len(items), articles=liens or "<p>Le flux RSS est vide. Publiez votre premier article.</p>",
             options="".join(f"<option>{escape(d)}</option>" for d in DOMAINES),
@@ -71,7 +88,11 @@ class Journal(SimpleHTTPRequestHandler):
         if not secrets.compare_digest(jeton.encode(), JETON.encode()):
             return self.send_error(409, "Session du journal expiree")
         if chemin == "/reinitialiser":
-            reinitialiser(Path(self.directory), self.server.base_demo)
+            if getattr(self.server, "equipe", None):
+                if not self.synchroniser("vider"):
+                    return
+            else:
+                reinitialiser(Path(self.directory), self.server.base_demo)
             self.send_response(204)
             self.end_headers()
             return
@@ -90,7 +111,11 @@ class Journal(SimpleHTTPRequestHandler):
             valeurs[cle] = valeur
         if valeurs["domaine"] not in DOMAINES:
             return self.send_error(400)
-        publier(self.directory, adresse_site(8765), **valeurs)
+        if getattr(self.server, "equipe", None):
+            if not self.synchroniser(valeurs):
+                return
+        else:
+            publier(self.directory, adresse_site(8765), **valeurs)
         self.send_response(204)
         self.end_headers()
 
@@ -129,11 +154,21 @@ if __name__ == "__main__":
     with TemporaryDirectory() as dossier:
         base = Path(dossier)
         journal = preparer_seance(base, racine)
+        equipe = JournalEquipe(racine) if os.getenv("CODESPACE_NAME") else None
+        if equipe:
+            # Préserver les anciens articles locaux sans les publier automatiquement.
+            sauvegarde = racine / ".journal-test" / "avant-partage"
+            if not sauvegarde.exists():
+                sauvegarde.mkdir(parents=True)
+                for fichier in journal.iterdir():
+                    if fichier.name == "flux.xml" or re.fullmatch(r"[a-f0-9]{32}\.html", fichier.name):
+                        shutil.copy2(fichier, sauvegarde)
         print("Journal", adresse_site(8765), "VeilleIA", adresse_site(8517), flush=True)
         # Chaque séance travaille sur une copie indépendante des archives.
         shutil.copytree(racine / "veille", base / "veille", ignore=shutil.ignore_patterns("__pycache__"))
         with HTTPServer(("127.0.0.1", 8765), partial(Journal, directory=str(journal))) as serveur:
             serveur.base_demo = base / "data/veille.db"
+            serveur.equipe = equipe
             Thread(target=serveur.serve_forever, daemon=True).start()
             try:
                 subprocess.run([

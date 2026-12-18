@@ -23,12 +23,13 @@ def initialiser(dossier, url):
     enregistrer(ET.ElementTree(racine), Path(dossier) / "flux.xml")
 
 
-def publier(dossier, url, nom, texte, *, titre, entreprise, domaine):
+def publier(dossier, url, nom, texte, *, titre, entreprise, domaine,
+            identifiant=None, date_iso=None):
     fichier = Path(dossier) / "flux.xml"
     arbre = ET.parse(fichier)
     canal = arbre.find("channel")
-    page = uuid4().hex + ".html"
-    date = datetime.now(timezone.utc)
+    page = (identifiant or uuid4().hex) + ".html"
+    date = datetime.fromisoformat(date_iso) if date_iso else datetime.now(timezone.utc)
     corps = "".join(f"<p>{escape(ligne)}</p>" for ligne in [
         f"Domaine : {domaine}", f"Agent : {nom}", f"Entreprise : {entreprise}",
         f"{entreprise} lance un agent IA pour le domaine {domaine}.",

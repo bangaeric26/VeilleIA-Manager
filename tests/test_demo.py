@@ -132,3 +132,45 @@ def test_liens_codespaces(tmp_path, monkeypatch):
     fiche, = pipeline.analyse.analyser([article], utiliser_ia=True)
     assert fiche.application == "Stratégie"
     assert fiche.agent == "AtlasStock"
+
+
+def test_deux_codespaces(tmp_path):
+    import subprocess
+    from veille.partage import JournalEquipe
+
+    def git(*args):
+        subprocess.run(["git", *args], cwd=tmp_path, check=True, capture_output=True)
+
+    git("init", "--bare", "commun.git")
+    clients = []
+    for nom in ("alice", "bob"):
+        git("init", nom)
+        git("-C", nom, "remote", "add", "origin", str(tmp_path / "commun.git"))
+        dossier = tmp_path / nom
+        initialiser(dossier, "https://" + nom)
+        db = sqlite3.connect(dossier / "test.db")
+        db.execute("CREATE TABLE fiches (source TEXT)")
+        db.close()
+        clients.append(JournalEquipe(dossier))
+
+    def sync(client, modification=None):
+        dossier = client.repo
+        client.synchroniser(dossier, "https://" + dossier.name, dossier / "test.db",
+                            demonstration.reinitialiser, modification)
+        return ET.parse(dossier / "flux.xml").findall("channel/item")
+
+    alice, bob = clients
+    alice.ecrire(None, [])
+    assert sync(bob) == []
+    article = dict(nom="Agent", texte="Contrôle des stocks", entreprise="Test",
+                   domaine="Opérations", titre="Annonce")
+    premier, = sync(alice, article)
+    second, = sync(bob)
+    assert second.findtext("link").startswith("https://bob/")
+    assert second.findtext("link").split("/")[-1] == premier.findtext("link").split("/")[-1]
+    assert len(sync(bob, article)) == 2
+    with pytest.raises(ValueError):
+        sync(alice, "vider")
+    assert len(sync(alice)) == 2
+    assert sync(alice, "vider") == []
+    assert sync(bob) == []
