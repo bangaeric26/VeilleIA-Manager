@@ -35,7 +35,7 @@ def test_journal(tmp_path, monkeypatch):
                 html = accueil.read().decode()
                 jeton = re.search('name="jeton" value="([^"]+)"', html)[1]
             assert "Journal de test · V2" in html
-            article = urlencode(dict(nom="AtlasFacture",
+            article = urlencode(dict(nom="AgentTest",
                 titre="Nouveau service de gestion", entreprise="Atlas & Co",
                 domaine="Finance et comptabilit\u00e9",
                 texte="Atlas Démo lance un agent IA qui automatise le contrôle des factures."))
@@ -56,7 +56,7 @@ def test_journal(tmp_path, monkeypatch):
             for _ in range(2):
                 assert pipeline.executer()["fiches_retenues"] == 1
                 fiche, = stockage.lire_fiches(base)
-                assert fiche.agent == "AtlasFacture"
+                assert fiche.agent == "AgentTest"
                 assert fiche.entreprise == "Atlas & Co"
                 assert fiche.application == "Finance et comptabilité"
         finally:
@@ -71,7 +71,7 @@ def test_nouvelle_seance(tmp_path):
     try:
         db.execute("CREATE TABLE fiches (source TEXT)")
         db.executemany("INSERT INTO fiches VALUES (?)",
-                       [(collecte.DOSSIER_GITHUB + "AtlasFacture.md",), ("https://example.org/",)])
+                       [(collecte.DOSSIER_GITHUB + "AgentTest.md",), ("https://example.org/",)])
         db.commit()
         for nom in ("premiere", "seconde"):
             base = tmp_path / nom
@@ -90,31 +90,15 @@ def test_nouvelle_seance(tmp_path):
         db.close()
 
 
-def test_flux_deploye(tmp_path, monkeypatch):
-    base = tmp_path / "test.db"
-    monkeypatch.setattr(stockage, "sauvegarder", partial(stockage.sauvegarder, chemin=base))
-    monkeypatch.setattr(collecte, "JOURNAL_ACTIF", False)
-    monkeypatch.setattr(collecte, "SOURCES_RSS", [collecte.FLUX_GITHUB])
-    flux = tmp_path / "flux.xml"
-    monkeypatch.setattr(collecte, "FICHIER_RSS", flux)
-    canal = """<rss version="2.0"><channel>{}</channel></rss>"""
-    flux.write_text(canal.format(""), encoding="utf8")
-    assert pipeline.executer()["publications_collectees"] == 0
-    item = f"""<item><title>Atlas lance un agent IA pour la finance</title>
-    <link>{collecte.DOSSIER_GITHUB}Test.md</link>
-    <description>Agent : TestFinance</description></item>"""
-    flux.write_text(canal.format(item), encoding="utf8")
-
-    def verifier_enregistrement(**options):
-        assert options["sources"] == []
-        assert len(stockage.lire_fiches(base)) == 1
-        return []
-
-    monkeypatch.setattr(collecte, "collecter", verifier_enregistrement)
-    for _ in range(2):
-        assert pipeline.executer()["fiches_retenues"] == 1
-        fiche, = stockage.lire_fiches(base)
-        assert fiche.agent == "TestFinance"
+def test_sources_normales_sans_journal(monkeypatch):
+    monkeypatch.delenv("VEILLE_JOURNAL_LOCAL", raising=False)
+    import subprocess
+    import sys
+    subprocess.run([sys.executable, "-c",
+                    "from veille import collecte as c; "
+                    "assert c.flux_journal() not in c.SOURCES_RSS; "
+                    "assert not any(u.startswith(c.DOSSIER_GITHUB) for u in c.SOURCES_RSS)"],
+                   check=True)
 
 
 def test_liens_codespaces(tmp_path, monkeypatch):

@@ -10,7 +10,6 @@ import os
 import time
 from concurrent.futures import ThreadPoolExecutor, wait
 from html.parser import HTMLParser
-from pathlib import Path
 from urllib.parse import urlsplit
 from urllib.request import Request, urlopen
 
@@ -45,12 +44,10 @@ SOURCES_RSS: list[str] = [
 ]
 
 
-# Le site lit la copie du flux fournie par le dernier deploiement GitHub.
+# Le journal temporaire existe uniquement pendant une séance de démonstration.
 JOURNAL = "http://127.0.0.1:8765"
 JOURNAL_ACTIF = os.getenv("VEILLE_JOURNAL_LOCAL") == "1"
 DOSSIER_GITHUB = "https://github.com/bangaeric26/VeilleIA-Manager/blob/main/journal/"
-FLUX_GITHUB = DOSSIER_GITHUB + "flux.xml"
-FICHIER_RSS = Path(__file__).resolve().parents[1] / "journal" / "flux.xml"
 
 
 def adresse_site(port: int) -> str:
@@ -60,17 +57,15 @@ def adresse_site(port: int) -> str:
 
 
 def flux_journal() -> str:
-    return adresse_site(8765) + "/flux.xml" if JOURNAL_ACTIF else FLUX_GITHUB
+    return adresse_site(8765) + "/flux.xml"
 
 
-SOURCES_RSS.insert(0, flux_journal())
+if JOURNAL_ACTIF:
+    SOURCES_RSS.insert(0, flux_journal())
 
 
 def article_demo(url: str) -> bool:
-    if JOURNAL_ACTIF and url.startswith(adresse_site(8765) + "/"):
-        return True
-    prefixe = JOURNAL + "/" if JOURNAL_ACTIF else DOSSIER_GITHUB
-    return url.startswith(prefixe)
+    return JOURNAL_ACTIF and url.startswith((adresse_site(8765) + "/", JOURNAL + "/"))
 
 
 class TexteArticle(HTMLParser):
@@ -123,8 +118,7 @@ def collecter_rss(url: str, lire_articles: bool = True) -> list[Publication]:
     # Le navigateur utilise le port transféré. Le serveur lit le même flux en interne.
     if JOURNAL_ACTIF and url == flux_journal():
         url = JOURNAL + "/flux.xml"
-    donnees_flux = FICHIER_RSS.read_bytes() if url == FLUX_GITHUB else lire_url(url)
-    flux = feedparser.parse(donnees_flux)
+    flux = feedparser.parse(lire_url(url))
     publications = []
     for entree in flux.entries[:30]:  # les 30 plus récents par source
         lien = entree.get("link", "").strip()

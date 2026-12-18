@@ -7,7 +7,7 @@ def executer(hors_ligne: bool = False) -> dict:
     journal = collecte.flux_journal()
     articles = []
     resultats = []
-    if journal in sources:
+    if collecte.JOURNAL_ACTIF and journal in sources:
         sources = [url for url in sources if url != journal]
         try:
             articles = collecte.collecter_rss(journal)
