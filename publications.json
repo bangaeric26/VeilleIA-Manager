@@ -1,1 +1,11 @@
-[]
+[
+  {
+    "nom": "caht",
+    "titre": "agent x",
+    "entreprise": "open ai",
+    "texte": "fait ca",
+    "domaine": "Marketing",
+    "identifiant": "44810fdbcd5f4b019732f3c5ce6fc1d3",
+    "date_iso": "2026-12-18T14:37:36.623960+00:00"
+  }
+]
