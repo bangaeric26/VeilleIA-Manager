@@ -1,5 +1,14 @@
 [
   {
+    "nom": "ronaldo",
+    "titre": "messi",
+    "entreprise": "PerfectTed",
+    "texte": "Points positifs : Réduction drastique des délais de mise sur le marché et augmentation significative de la productivité opérationnelle. Points de vigilance : Nécessité d'une gouvernance rigoureuse et d'une formation continue pour garantir la fiabilité des outputs techniques générés par l'IA. Conséquences pour le management : Mutation du rôle des employés vers celui de « résolveurs de problèmes » assistés par la technologie, exigeant une culture de l'expérimentation et une montée en compétence numérique collective.",
+    "domaine": "Opérations",
+    "identifiant": "758cd4c3c2784c8ea355fd032348456f",
+    "date_iso": "2026-12-18T11:59:46.369940+00:00"
+  },
+  {
     "nom": "x",
     "titre": "c",
     "entreprise": "x",
